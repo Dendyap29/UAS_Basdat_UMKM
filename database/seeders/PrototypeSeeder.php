@@ -312,7 +312,17 @@ class PrototypeSeeder extends Seeder
             $variantMeta = [];
             $variantIds = [];
             $variantStock = [];
+            $variantHpp = [];   // HPP rata-rata tertimbang bergerak per varian
             $variantNum = 1;
+
+            // (stok lama x HPP lama + qty x harga beli) / (stok lama + qty)
+            $movingAverage = static function (int $oldStock, float $oldHpp, int $qty, float $cost): float {
+                $newStock = $oldStock + $qty;
+
+                return $newStock > 0
+                    ? round(($oldStock * $oldHpp + $qty * $cost) / $newStock, 2)
+                    : $cost;
+            };
 
             foreach ($productDefs as [$prodId, $katId, $name, $price]) {
                 $colors = $colorPairs[$katId];
@@ -342,6 +352,7 @@ class PrototypeSeeder extends Seeder
                         ];
                         $variantIds[] = $varId;
                         $variantStock[$varId] = 0;
+                        $variantHpp[$varId] = 0.0;
                     }
                 }
             }
@@ -419,7 +430,7 @@ class PrototypeSeeder extends Seeder
             | 7. STOK AWAL + PENGELUARAN OPERASIONAL
             |--------------------------------------------------------------------------
             | Toko membuka stok pada 1 Desember 2025: 6 pembelian awal (satu per
-            | supplier) diterima pukul 08:00, sebelum transaksi pertama pukul 09:00.
+            | supplier) diterima pukul 07:00, sebelum transaksi pertama (online paling awal pukul 07:00).
             | Jumlahnya hanya setara kebutuhan sekitar 1-2 bulan (stok target per
             | ukuran), bukan stok setahun. Restock berikutnya dibuat otomatis oleh
             | simulasi harian (bagian 8) saat stok menyentuh titik pesan ulang.
@@ -451,7 +462,7 @@ class PrototypeSeeder extends Seeder
             }
 
             $openingOrder = $startPeriod->copy()->setTime(6, 0);
-            $openingRecv  = $startPeriod->copy()->setTime(8, 0);
+            $openingRecv  = $startPeriod->copy()->setTime(7, 0);
             $openingIdx = 0;
 
             foreach ($variantsBySupplier as $supId => $vars) {
@@ -472,6 +483,7 @@ class PrototypeSeeder extends Seeder
                         'harga_satuan' => $cost,
                     ];
 
+                    $variantHpp[$varId] = $movingAverage($variantStock[$varId], $variantHpp[$varId], $qty, $cost);
                     $variantStock[$varId] += $qty;
                     $poTotal += $qty * $cost;
 
@@ -558,6 +570,26 @@ class PrototypeSeeder extends Seeder
                 }
             }
 
+            /*
+            | Pola jam transaksi (bobot relatif):
+            | - Offline (toko buka 09-21): ramai saat istirahat siang (12-13)
+            |   dan sepulang kerja/kuliah (17-20), sepi pagi hari.
+            | - Online (07-23): memuncak malam hari (19-22) saat orang santai.
+            */
+            $offlineHourWeights = [9 => 3, 10 => 5, 11 => 7, 12 => 10, 13 => 9, 14 => 6, 15 => 6, 16 => 7, 17 => 9, 18 => 11, 19 => 12, 20 => 10, 21 => 5];
+            $onlineHourWeights  = [7 => 2, 8 => 3, 9 => 4, 10 => 4, 11 => 5, 12 => 7, 13 => 6, 14 => 4, 15 => 4, 16 => 5, 17 => 6, 18 => 7, 19 => 10, 20 => 12, 21 => 12, 22 => 9, 23 => 4];
+            $pickHour = static function (array $weights): int {
+                $roll = mt_rand(1, array_sum($weights));
+                foreach ($weights as $hour => $weight) {
+                    $roll -= $weight;
+                    if ($roll <= 0) {
+                        return $hour;
+                    }
+                }
+
+                return array_key_last($weights);
+            };
+
             $salesRows = [];
             $salesMemberRows = [];
             $salesDetailRows = [];
@@ -581,7 +613,8 @@ class PrototypeSeeder extends Seeder
                     if ($rs['recv_date']->toDateString() > $currentDate->toDateString()) {
                         continue;
                     }
-                    foreach ($rs['items'] as $varId => $qty) {
+                    foreach ($rs['items'] as $varId => ['qty' => $qty, 'cost' => $cost]) {
+                        $variantHpp[$varId] = $movingAverage($variantStock[$varId], $variantHpp[$varId], $qty, $cost);
                         $variantStock[$varId] += $qty;
                         $pendingQty[$varId] -= $qty;
                         $mutasiRows[] = [
@@ -625,7 +658,7 @@ class PrototypeSeeder extends Seeder
                         $pbId = 'PB'.str_pad($pbNum++, 4, '0', STR_PAD_LEFT);
                         $admId = $adminIds[$pbNum % 2];
                         $orderDate = $currentDate->copy()->setTime(10, mt_rand(0, 59));
-                        $recvDate = $currentDate->copy()->addDays(mt_rand(2, 4))->setTime(8, 30);
+                        $recvDate = $currentDate->copy()->addDays(mt_rand(2, 4))->setTime(7, 0);
 
                         if ($recvDate->gt($now)) {
                             $status = 'DIPESAN';
@@ -652,7 +685,7 @@ class PrototypeSeeder extends Seeder
                             ];
 
                             $poTotal += $qty * $cost;
-                            $poItems[$varId] = $qty;
+                            $poItems[$varId] = ['qty' => $qty, 'cost' => (float) $cost];
 
                             // DIPESAN masih ditunggu; BATAL tidak ditunggu
                             if ($status !== 'BATAL') {
@@ -690,9 +723,9 @@ class PrototypeSeeder extends Seeder
                 $inFlightDay = $day >= $totalDays - 1; // 2 hari terakhir: pesanan online belum selesai
 
                 for ($t = 0; $t < $txToday; $t++) {
-                    $saleMoment = $currentDate->copy()->setTime(mt_rand(9, 21), mt_rand(0, 59), mt_rand(0, 59));
-
                     $isOnline = mt_rand(1, 100) <= 45;
+                    $saleHour = $pickHour($isOnline ? $onlineHourWeights : $offlineHourWeights);
+                    $saleMoment = $currentDate->copy()->setTime($saleHour, mt_rand(0, 59), mt_rand(0, 59));
                     $channel = $isOnline ? 'ONLINE' : 'OFFLINE';
                     $method = $isOnline ? 'QR' : (mt_rand(1, 100) <= 55 ? 'TUNAI' : 'QR');
 
@@ -776,6 +809,8 @@ class PrototypeSeeder extends Seeder
                             'jumlah' => $qty,
                             'harga_normal' => $normalPrice,
                             'harga_satuan' => $unitPrice,
+                            // Snapshot HPP saat barang keluar; pesanan gagal tidak mengeluarkan barang
+                            'hpp_satuan' => $paymentStatus === 'BERHASIL' ? $variantHpp[$varId] : 0,
                             'persen_diskon' => $pct,
                             'id_promo' => $bestPromo['id_promo'] ?? null,
                         ];
@@ -872,7 +907,10 @@ class PrototypeSeeder extends Seeder
             foreach ($variantStock as $varId => $finalQty) {
                 DB::table('varian_produk')
                     ->where('id_varian', $varId)
-                    ->update(['stok' => $finalQty]);
+                    ->update([
+                        'stok' => $finalQty,
+                        'hpp_rata' => $variantHpp[$varId],
+                    ]);
             }
 
             // Customer tidak boleh berbelanja sebelum akunnya terdaftar

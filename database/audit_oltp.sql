@@ -116,19 +116,61 @@ FROM (
     WHERE e.id_pembelian IS NOT NULL
       AND ABS(e.nominal - (SELECT SUM(d.jumlah * d.harga_satuan) FROM detail_pembelian d WHERE d.id_pembelian = e.id_pembelian)) > 1
 
+    -- ---------- HPP (rata-rata tertimbang bergerak) ----------
+    UNION ALL
+    SELECT 'Detail penjualan BERHASIL tanpa hpp_satuan', COUNT(*), '0', COUNT(*) = 0
+    FROM detail_penjualan d JOIN penjualan p ON p.id_penjualan = d.id_penjualan
+    WHERE p.status_pembayaran = 'BERHASIL' AND d.hpp_satuan <= 0
+    UNION ALL
+    SELECT 'Barang dijual di bawah HPP (harga_satuan < hpp_satuan)', COUNT(*), '0', COUNT(*) = 0
+    FROM detail_penjualan d JOIN penjualan p ON p.id_penjualan = d.id_penjualan
+    WHERE p.status_pembayaran = 'BERHASIL' AND d.harga_satuan < d.hpp_satuan
+    UNION ALL
+    SELECT 'hpp_rata varian di luar rentang harga beli DITERIMA', COUNT(*), '0', COUNT(*) = 0
+    FROM varian_produk v
+    JOIN (SELECT d.id_varian, MIN(d.harga_satuan) hmin, MAX(d.harga_satuan) hmax
+          FROM detail_pembelian d JOIN pembelian_produk p ON p.id_pembelian = d.id_pembelian
+          WHERE p.status_pembelian = 'DITERIMA' GROUP BY d.id_varian) b ON b.id_varian = v.id_varian
+    WHERE v.hpp_rata < b.hmin - 0.01 OR v.hpp_rata > b.hmax + 0.01
+
+    -- ---------- Aturan promo ----------
+    UNION ALL
+    SELECT 'Promo dengan diskon > 50%', COUNT(*), '0', COUNT(*) = 0 FROM promo WHERE persen_diskon > 50
+    UNION ALL
+    SELECT 'Penjualan promo dengan margin < 10% di atas HPP', COUNT(*), '0', COUNT(*) = 0
+    FROM detail_penjualan d JOIN penjualan p ON p.id_penjualan = d.id_penjualan
+    WHERE p.status_pembayaran = 'BERHASIL' AND d.id_promo IS NOT NULL AND d.harga_satuan < d.hpp_satuan * 1.10
+    UNION ALL
+    SELECT 'Produk ikut dua promo pada tanggal yang beririsan', COUNT(*), '0', COUNT(*) = 0
+    FROM promo_produk a
+    JOIN promo_produk b ON b.id_produk = a.id_produk AND b.id_promo > a.id_promo
+    JOIN promo pa ON pa.id_promo = a.id_promo
+    JOIN promo pb ON pb.id_promo = b.id_promo
+    WHERE pa.tanggal_mulai <= pb.tanggal_selesai AND pb.tanggal_mulai <= pa.tanggal_selesai
+
+    -- ---------- Pola waktu ----------
+    UNION ALL
+    SELECT 'Jam tersibuk / jam tersepi transaksi offline (kali)',
+           ROUND(MAX(n) / MIN(n), 2), '>= 2 (pola jam tidak datar)', MAX(n) / MIN(n) >= 2
+    FROM (SELECT HOUR(tanggal_penjualan) h, COUNT(*) n FROM penjualan
+          WHERE kanal_penjualan = 'OFFLINE' GROUP BY HOUR(tanggal_penjualan)) j
+    UNION ALL
+    SELECT 'Transaksi offline di luar jam buka 09-21', COUNT(*), '0', COUNT(*) = 0
+    FROM penjualan WHERE kanal_penjualan = 'OFFLINE' AND (HOUR(tanggal_penjualan) < 9 OR HOUR(tanggal_penjualan) > 21)
+
     -- ---------- Kewajaran bisnis ----------
     UNION ALL
     SELECT 'Rasio pembelian DITERIMA terhadap omzet (%)',
            ROUND(100 * (SELECT SUM(d.jumlah * d.harga_satuan) FROM detail_pembelian d JOIN pembelian_produk p ON p.id_pembelian = d.id_pembelian WHERE p.status_pembelian = 'DITERIMA')
-                 / (SELECT SUM(nominal_bayar) FROM penjualan WHERE status_pembayaran = 'BERHASIL' AND status_penjualan <> 'BATAL'), 1),
+                 / (SELECT SUM(nominal_bayar) FROM penjualan WHERE status_pembayaran = 'BERHASIL' AND status_penjualan = 'SELESAI'), 1),
            '50 - 90',
            (SELECT SUM(d.jumlah * d.harga_satuan) FROM detail_pembelian d JOIN pembelian_produk p ON p.id_pembelian = d.id_pembelian WHERE p.status_pembelian = 'DITERIMA')
-             / (SELECT SUM(nominal_bayar) FROM penjualan WHERE status_pembayaran = 'BERHASIL' AND status_penjualan <> 'BATAL') BETWEEN 0.5 AND 0.9
+             / (SELECT SUM(nominal_bayar) FROM penjualan WHERE status_pembayaran = 'BERHASIL' AND status_penjualan = 'SELESAI') BETWEEN 0.5 AND 0.9
     UNION ALL
     SELECT 'Unit stok akhir / unit terjual (kali)',
            ROUND((SELECT SUM(stok) FROM varian_produk)
-                 / (SELECT SUM(d.jumlah) FROM detail_penjualan d JOIN penjualan p ON p.id_penjualan = d.id_penjualan WHERE p.status_pembayaran = 'BERHASIL' AND p.status_penjualan <> 'BATAL'), 2),
+                 / (SELECT SUM(d.jumlah) FROM detail_penjualan d JOIN penjualan p ON p.id_penjualan = d.id_penjualan WHERE p.status_pembayaran = 'BERHASIL' AND p.status_penjualan = 'SELESAI'), 2),
            '<= 0.60',
            (SELECT SUM(stok) FROM varian_produk)
-             / (SELECT SUM(d.jumlah) FROM detail_penjualan d JOIN penjualan p ON p.id_penjualan = d.id_penjualan WHERE p.status_pembayaran = 'BERHASIL' AND p.status_penjualan <> 'BATAL') <= 0.6
+             / (SELECT SUM(d.jumlah) FROM detail_penjualan d JOIN penjualan p ON p.id_penjualan = d.id_penjualan WHERE p.status_pembayaran = 'BERHASIL' AND p.status_penjualan = 'SELESAI') <= 0.6
 ) hasil_audit;

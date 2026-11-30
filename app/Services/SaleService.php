@@ -240,6 +240,13 @@ class SaleService
 
                 $variantsById[$detail->id_varian]->stok -= $detail->jumlah;
 
+                // Snapshot HPP saat barang keluar (dibayar)
+                DB::table('detail_penjualan')
+                    ->where('id_detail_penjualan', $detail->id_detail_penjualan)
+                    ->update([
+                        'hpp_satuan' => (float) $variantsById[$detail->id_varian]->hpp_rata,
+                    ]);
+
                 DB::table('mutasi_stok')->insert([
                     'id_varian'    => $detail->id_varian,
                     'tanggal'      => $now,
@@ -553,6 +560,10 @@ class SaleService
 
                     'harga_satuan' =>
                         $item['unit_price'],
+
+                    // Snapshot HPP saat barang keluar
+                    'hpp_satuan' =>
+                        (float) $variantsById[$item['variant']->id_varian]->hpp_rata,
 
                     'persen_diskon' =>
                         $item['discount'],

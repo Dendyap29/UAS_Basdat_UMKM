@@ -219,15 +219,27 @@ class PurchaseController extends Controller
                     ->lockForUpdate()
                     ->first();
 
+                $oldStock = (int) ($variant?->stok ?? 0);
+                $newStock = $oldStock + (int) $detail->jumlah;
+
+                // HPP rata-rata tertimbang bergerak:
+                // (stok lama x HPP lama + qty x harga beli) / stok baru
+                $newHpp = $newStock > 0
+                    ? round(
+                        ($oldStock * (float) ($variant?->hpp_rata ?? 0)
+                            + (int) $detail->jumlah * (float) $detail->harga_satuan)
+                        / $newStock,
+                        2
+                    )
+                    : (float) $detail->harga_satuan;
+
                 DB::table('varian_produk')
                     ->where('id_varian', $detail->id_varian)
-                    ->increment(
-                        'stok',
-                        $detail->jumlah,
-                        ['updated_at' => $now]
-                    );
-
-                $newStock = (int) ($variant?->stok ?? 0) + (int) $detail->jumlah;
+                    ->update([
+                        'stok' => $newStock,
+                        'hpp_rata' => $newHpp,
+                        'updated_at' => $now,
+                    ]);
 
                 DB::table('mutasi_stok')->insert([
                     'id_varian'    => $detail->id_varian,

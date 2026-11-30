@@ -30,8 +30,8 @@
                     id="persen_diskon"
                     type="number"
                     step="0.01"
-                    min="0"
-                    max="100"
+                    min="1"
+                    max="50"
                     name="persen_diskon"
                     value="{{ old('persen_diskon') }}"
                     required
