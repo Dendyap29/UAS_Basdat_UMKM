@@ -1,0 +1,48 @@
+-- 1. Roll-up: omzet dan laba per tahun
+SELECT {[Measures].[Omzet], [Measures].[Laba Kotor], [Measures].[Margin Kotor]} ON COLUMNS,
+       [Waktu].[Tahun].Members ON ROWS
+FROM [Penjualan]
+
+-- 2. Drill-down: kuartal 4 tahun 2026 dirinci per bulan
+SELECT {[Measures].[Omzet], [Measures].[Jumlah Transaksi], [Measures].[Rata-rata per Transaksi]} ON COLUMNS,
+       [Waktu].[2026].[4].Children ON ROWS
+FROM [Penjualan]
+
+-- 3. Drill-down: kategori Jaket dirinci per produk
+SELECT {[Measures].[Unit Terjual], [Measures].[Omzet], [Measures].[Margin Kotor]} ON COLUMNS,
+       [Produk].[Jaket].Children ON ROWS
+FROM [Penjualan]
+
+-- 4. Slice: omzet per kategori, hanya tahun 2026
+SELECT {[Measures].[Omzet], [Measures].[Unit Terjual]} ON COLUMNS,
+       [Produk].[Kategori].Members ON ROWS
+FROM [Penjualan]
+WHERE [Waktu].[2026]
+
+-- 5. Dice: kategori Jaket dan Celana, kanal Online dan Offline, tahun 2026
+SELECT {[Transaksi].[Online], [Transaksi].[Offline]} ON COLUMNS,
+       {[Produk].[Jaket], [Produk].[Celana]} ON ROWS
+FROM [Penjualan]
+WHERE ([Measures].[Omzet], [Waktu].[2026])
+
+-- 6. Pivot: unit terjual menurut ukuran (baris) dan warna (kolom)
+SELECT [Warna].[Warna].Members ON COLUMNS,
+       [Ukuran].[Ukuran].Members ON ROWS
+FROM [Penjualan]
+WHERE [Measures].[Unit Terjual]
+
+-- 7. Drill-across: penjualan, pembelian, dan biaya per kuartal
+SELECT {[Measures].[Omzet], [Measures].[Nilai Pembelian], [Measures].[Biaya Operasional],
+        [Measures].[Laba Operasional], [Measures].[Arus Kas]} ON COLUMNS,
+       [Waktu].[Kuartal].Members ON ROWS
+FROM [Keuangan]
+
+-- 8. Pembelian per supplier
+SELECT {[Measures].[Nilai Pembelian], [Measures].[Unit Dibeli]} ON COLUMNS,
+       Order([Supplier].[Nama Supplier].Members, [Measures].[Nilai Pembelian], BDESC) ON ROWS
+FROM [Pembelian]
+
+-- 9. Biaya operasional per kelompok dan jenis
+SELECT {[Measures].[Biaya Operasional]} ON COLUMNS,
+       Hierarchize({[Jenis Biaya].[Kelompok].Members, [Jenis Biaya].[Jenis].Members}) ON ROWS
+FROM [Biaya]

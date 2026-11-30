@@ -1,0 +1,231 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1720" height="1010" viewBox="0 0 1720 1010" font-family="Helvetica, Arial, sans-serif">
+<rect width="1720" height="1010" fill="#ffffff"/>
+<text x="40" y="31" font-size="18" font-weight="bold" fill="#000">Star Schema Data Warehouse UMKM FORMA (Fact Constellation)</text>
+<line x1="301.4" y1="312.0" x2="380.0" y2="383.5" stroke="#333333" stroke-width="1"/>
+<line x1="303.3" y1="321.8" x2="311.4" y2="312.9" stroke="#333333" stroke-width="1"/>
+<line x1="307.0" y1="325.2" x2="315.1" y2="316.3" stroke="#333333" stroke-width="1"/>
+<line x1="371.1" y1="375.5" x2="384.7" y2="378.4" stroke="#333333" stroke-width="1"/>
+<line x1="371.1" y1="375.5" x2="380.0" y2="383.5" stroke="#333333" stroke-width="1"/>
+<line x1="371.1" y1="375.5" x2="375.3" y2="388.7" stroke="#333333" stroke-width="1"/>
+<line x1="742.2" y1="282.0" x2="660.0" y2="366.7" stroke="#333333" stroke-width="1"/>
+<line x1="732.3" y1="283.6" x2="740.9" y2="291.9" stroke="#333333" stroke-width="1"/>
+<line x1="728.8" y1="287.2" x2="737.4" y2="295.5" stroke="#333333" stroke-width="1"/>
+<line x1="668.4" y1="358.1" x2="665.0" y2="371.6" stroke="#333333" stroke-width="1"/>
+<line x1="668.4" y1="358.1" x2="660.0" y2="366.7" stroke="#333333" stroke-width="1"/>
+<line x1="668.4" y1="358.1" x2="655.0" y2="361.8" stroke="#333333" stroke-width="1"/>
+<line x1="251.8" y1="780.0" x2="380.0" y2="651.4" stroke="#333333" stroke-width="1"/>
+<line x1="261.7" y1="778.6" x2="253.2" y2="770.1" stroke="#333333" stroke-width="1"/>
+<line x1="265.2" y1="775.0" x2="256.7" y2="766.6" stroke="#333333" stroke-width="1"/>
+<line x1="371.5" y1="659.9" x2="375.0" y2="646.5" stroke="#333333" stroke-width="1"/>
+<line x1="371.5" y1="659.9" x2="380.0" y2="651.4" stroke="#333333" stroke-width="1"/>
+<line x1="371.5" y1="659.9" x2="385.0" y2="656.4" stroke="#333333" stroke-width="1"/>
+<line x1="737.0" y1="750.0" x2="660.0" y2="665.2" stroke="#333333" stroke-width="1"/>
+<line x1="736.0" y1="740.0" x2="727.1" y2="748.1" stroke="#333333" stroke-width="1"/>
+<line x1="732.7" y1="736.3" x2="723.8" y2="744.4" stroke="#333333" stroke-width="1"/>
+<line x1="668.1" y1="674.1" x2="654.8" y2="669.9" stroke="#333333" stroke-width="1"/>
+<line x1="668.1" y1="674.1" x2="660.0" y2="665.2" stroke="#333333" stroke-width="1"/>
+<line x1="668.1" y1="674.1" x2="665.2" y2="660.5" stroke="#333333" stroke-width="1"/>
+<line x1="966.9" y1="282.0" x2="1068.1" y2="370.0" stroke="#333333" stroke-width="1"/>
+<line x1="969.0" y1="291.8" x2="976.9" y2="282.7" stroke="#333333" stroke-width="1"/>
+<line x1="972.8" y1="295.1" x2="980.6" y2="286.0" stroke="#333333" stroke-width="1"/>
+<line x1="1059.0" y1="362.1" x2="1072.7" y2="364.7" stroke="#333333" stroke-width="1"/>
+<line x1="1059.0" y1="362.1" x2="1068.1" y2="370.0" stroke="#333333" stroke-width="1"/>
+<line x1="1059.0" y1="362.1" x2="1063.5" y2="375.3" stroke="#333333" stroke-width="1"/>
+<line x1="1460.2" y1="234.0" x2="1308.3" y2="370.0" stroke="#333333" stroke-width="1"/>
+<line x1="1450.2" y1="234.9" x2="1458.2" y2="243.8" stroke="#333333" stroke-width="1"/>
+<line x1="1446.5" y1="238.2" x2="1454.5" y2="247.1" stroke="#333333" stroke-width="1"/>
+<line x1="1317.3" y1="362.0" x2="1313.0" y2="375.2" stroke="#333333" stroke-width="1"/>
+<line x1="1317.3" y1="362.0" x2="1308.3" y2="370.0" stroke="#333333" stroke-width="1"/>
+<line x1="1317.3" y1="362.0" x2="1303.7" y2="364.8" stroke="#333333" stroke-width="1"/>
+<line x1="949.5" y1="750.0" x2="1096.9" y2="582.0" stroke="#333333" stroke-width="1"/>
+<line x1="959.3" y1="747.9" x2="950.2" y2="740.0" stroke="#333333" stroke-width="1"/>
+<line x1="962.6" y1="744.2" x2="953.5" y2="736.3" stroke="#333333" stroke-width="1"/>
+<line x1="1089.0" y1="591.0" x2="1091.7" y2="577.4" stroke="#333333" stroke-width="1"/>
+<line x1="1089.0" y1="591.0" x2="1096.9" y2="582.0" stroke="#333333" stroke-width="1"/>
+<line x1="1089.0" y1="591.0" x2="1102.2" y2="586.6" stroke="#333333" stroke-width="1"/>
+<line x1="990.0" y1="861.0" x2="1050.0" y2="857.7" stroke="#333333" stroke-width="1"/>
+<line x1="998.3" y1="866.6" x2="997.7" y2="854.6" stroke="#333333" stroke-width="1"/>
+<line x1="1003.3" y1="866.3" x2="1002.7" y2="854.3" stroke="#333333" stroke-width="1"/>
+<line x1="1038.0" y1="858.4" x2="1049.6" y2="850.7" stroke="#333333" stroke-width="1"/>
+<line x1="1038.0" y1="858.4" x2="1050.0" y2="857.7" stroke="#333333" stroke-width="1"/>
+<line x1="1038.0" y1="858.4" x2="1050.4" y2="864.7" stroke="#333333" stroke-width="1"/>
+<line x1="1390.0" y1="850.0" x2="1330.0" y2="850.0" stroke="#333333" stroke-width="1"/>
+<line x1="1382.0" y1="844.0" x2="1382.0" y2="856.0" stroke="#333333" stroke-width="1"/>
+<line x1="1377.0" y1="844.0" x2="1377.0" y2="856.0" stroke="#333333" stroke-width="1"/>
+<line x1="1342.0" y1="850.0" x2="1330.0" y2="857.0" stroke="#333333" stroke-width="1"/>
+<line x1="1342.0" y1="850.0" x2="1330.0" y2="850.0" stroke="#333333" stroke-width="1"/>
+<line x1="1342.0" y1="850.0" x2="1330.0" y2="843.0" stroke="#333333" stroke-width="1"/>
+<rect x="40" y="100" width="290" height="212" fill="#ffffff" stroke="#6c8ebf"/>
+<rect x="40" y="100" width="290" height="30" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="185.0" y="119.5" font-size="12" font-weight="bold" text-anchor="middle">dim_promo</text>
+<text x="60.0" y="147" font-size="12" font-weight="bold" text-anchor="middle">PK</text>
+<text x="86" y="147" font-size="12" text-decoration="underline" font-weight="bold">promo_key</text>
+<text x="236" y="147" font-size="12" fill="#666666">INT</text>
+<line x1="40" y1="156" x2="330" y2="156" stroke="#6c8ebf"/>
+<text x="86" y="173" font-size="12">id_promo</text>
+<text x="236" y="173" font-size="12" fill="#666666">VARCHAR(20)</text>
+<text x="86" y="199" font-size="12">nama_promo</text>
+<text x="236" y="199" font-size="12" fill="#666666">VARCHAR(100)</text>
+<text x="86" y="225" font-size="12">persen_diskon</text>
+<text x="236" y="225" font-size="12" fill="#666666">DECIMAL(5,2)</text>
+<text x="86" y="251" font-size="12">tanggal_mulai</text>
+<text x="236" y="251" font-size="12" fill="#666666">DATE</text>
+<text x="86" y="277" font-size="12">tanggal_selesai</text>
+<text x="236" y="277" font-size="12" fill="#666666">DATE</text>
+<text x="86" y="303" font-size="12">durasi_hari</text>
+<text x="236" y="303" font-size="12" fill="#666666">INT</text>
+<rect x="700" y="70" width="290" height="212" fill="#ffffff" stroke="#6c8ebf"/>
+<rect x="700" y="70" width="290" height="30" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="845.0" y="89.5" font-size="12" font-weight="bold" text-anchor="middle">dim_produk</text>
+<text x="720.0" y="117" font-size="12" font-weight="bold" text-anchor="middle">PK</text>
+<text x="746" y="117" font-size="12" text-decoration="underline" font-weight="bold">produk_key</text>
+<text x="896" y="117" font-size="12" fill="#666666">INT</text>
+<line x1="700" y1="126" x2="990" y2="126" stroke="#6c8ebf"/>
+<text x="746" y="143" font-size="12">id_varian</text>
+<text x="896" y="143" font-size="12" fill="#666666">VARCHAR(20)</text>
+<text x="746" y="169" font-size="12">id_produk</text>
+<text x="896" y="169" font-size="12" fill="#666666">VARCHAR(20)</text>
+<text x="746" y="195" font-size="12">kategori</text>
+<text x="896" y="195" font-size="12" fill="#666666">VARCHAR(50)</text>
+<text x="746" y="221" font-size="12">nama_produk</text>
+<text x="896" y="221" font-size="12" fill="#666666">VARCHAR(100)</text>
+<text x="746" y="247" font-size="12">ukuran</text>
+<text x="896" y="247" font-size="12" fill="#666666">VARCHAR(10)</text>
+<text x="746" y="273" font-size="12">warna</text>
+<text x="896" y="273" font-size="12" fill="#666666">VARCHAR(30)</text>
+<rect x="1390" y="100" width="290" height="134" fill="#ffffff" stroke="#6c8ebf"/>
+<rect x="1390" y="100" width="290" height="30" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="1535.0" y="119.5" font-size="12" font-weight="bold" text-anchor="middle">dim_supplier</text>
+<text x="1410.0" y="147" font-size="12" font-weight="bold" text-anchor="middle">PK</text>
+<text x="1436" y="147" font-size="12" text-decoration="underline" font-weight="bold">supplier_key</text>
+<text x="1586" y="147" font-size="12" fill="#666666">INT</text>
+<line x1="1390" y1="156" x2="1680" y2="156" stroke="#6c8ebf"/>
+<text x="1436" y="173" font-size="12">id_supplier</text>
+<text x="1586" y="173" font-size="12" fill="#666666">VARCHAR(20)</text>
+<text x="1436" y="199" font-size="12">nama_supplier</text>
+<text x="1586" y="199" font-size="12" fill="#666666">VARCHAR(100)</text>
+<text x="1436" y="225" font-size="12">kota</text>
+<text x="1586" y="225" font-size="12" fill="#666666">VARCHAR(50)</text>
+<rect x="380" y="340" width="280" height="342" fill="#ffffff" stroke="#d6b656"/>
+<rect x="380" y="340" width="280" height="30" fill="#fff2cc" stroke="#d6b656"/>
+<text x="520.0" y="359.5" font-size="12" font-weight="bold" text-anchor="middle">fact_penjualan</text>
+<text x="400.0" y="387" font-size="12" font-weight="bold" text-anchor="middle">PK</text>
+<text x="426" y="387" font-size="12" text-decoration="underline" font-weight="bold">penjualan_key</text>
+<text x="566" y="387" font-size="12" fill="#666666">BIGINT</text>
+<line x1="380" y1="396" x2="660" y2="396" stroke="#d6b656"/>
+<text x="400.0" y="413" font-size="12" font-weight="bold" text-anchor="middle">FK</text>
+<text x="426" y="413" font-size="12">tanggal_key</text>
+<text x="566" y="413" font-size="12" fill="#666666">INT</text>
+<text x="400.0" y="439" font-size="12" font-weight="bold" text-anchor="middle">FK</text>
+<text x="426" y="439" font-size="12">produk_key</text>
+<text x="566" y="439" font-size="12" fill="#666666">INT</text>
+<text x="400.0" y="465" font-size="12" font-weight="bold" text-anchor="middle">FK</text>
+<text x="426" y="465" font-size="12">promo_key</text>
+<text x="566" y="465" font-size="12" fill="#666666">INT</text>
+<text x="400.0" y="491" font-size="12" font-weight="bold" text-anchor="middle">FK</text>
+<text x="426" y="491" font-size="12">transaksi_key</text>
+<text x="566" y="491" font-size="12" fill="#666666">TINYINT</text>
+<text x="426" y="517" font-size="12">no_nota</text>
+<text x="566" y="517" font-size="12" fill="#666666">VARCHAR(20)</text>
+<text x="426" y="543" font-size="12">jam</text>
+<text x="566" y="543" font-size="12" fill="#666666">TINYINT</text>
+<line x1="380" y1="552" x2="660" y2="552" stroke="#d6b656"/>
+<text x="426" y="569" font-size="12">qty</text>
+<text x="566" y="569" font-size="12" fill="#666666">INT</text>
+<text x="426" y="595" font-size="12">omzet</text>
+<text x="566" y="595" font-size="12" fill="#666666">DECIMAL(15,2)</text>
+<text x="426" y="621" font-size="12">diskon_promo</text>
+<text x="566" y="621" font-size="12" fill="#666666">DECIMAL(15,2)</text>
+<text x="426" y="647" font-size="12">hpp</text>
+<text x="566" y="647" font-size="12" fill="#666666">DECIMAL(15,2)</text>
+<text x="426" y="673" font-size="12">laba_kotor</text>
+<text x="566" y="673" font-size="12" fill="#666666">DECIMAL(15,2)</text>
+<rect x="1050" y="370" width="280" height="212" fill="#ffffff" stroke="#d6b656"/>
+<rect x="1050" y="370" width="280" height="30" fill="#fff2cc" stroke="#d6b656"/>
+<text x="1190.0" y="389.5" font-size="12" font-weight="bold" text-anchor="middle">fact_pembelian</text>
+<text x="1070.0" y="417" font-size="12" font-weight="bold" text-anchor="middle">PK</text>
+<text x="1096" y="417" font-size="12" text-decoration="underline" font-weight="bold">pembelian_key</text>
+<text x="1236" y="417" font-size="12" fill="#666666">BIGINT</text>
+<line x1="1050" y1="426" x2="1330" y2="426" stroke="#d6b656"/>
+<text x="1070.0" y="443" font-size="12" font-weight="bold" text-anchor="middle">FK</text>
+<text x="1096" y="443" font-size="12">tanggal_key</text>
+<text x="1236" y="443" font-size="12" fill="#666666">INT</text>
+<text x="1070.0" y="469" font-size="12" font-weight="bold" text-anchor="middle">FK</text>
+<text x="1096" y="469" font-size="12">produk_key</text>
+<text x="1236" y="469" font-size="12" fill="#666666">INT</text>
+<text x="1070.0" y="495" font-size="12" font-weight="bold" text-anchor="middle">FK</text>
+<text x="1096" y="495" font-size="12">supplier_key</text>
+<text x="1236" y="495" font-size="12" fill="#666666">INT</text>
+<text x="1096" y="521" font-size="12">no_pembelian</text>
+<text x="1236" y="521" font-size="12" fill="#666666">VARCHAR(20)</text>
+<line x1="1050" y1="530" x2="1330" y2="530" stroke="#d6b656"/>
+<text x="1096" y="547" font-size="12">qty_beli</text>
+<text x="1236" y="547" font-size="12" fill="#666666">INT</text>
+<text x="1096" y="573" font-size="12">nilai_pembelian</text>
+<text x="1236" y="573" font-size="12" fill="#666666">DECIMAL(15,2)</text>
+<rect x="40" y="780" width="290" height="134" fill="#ffffff" stroke="#6c8ebf"/>
+<rect x="40" y="780" width="290" height="30" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="185.0" y="799.5" font-size="12" font-weight="bold" text-anchor="middle">dim_transaksi</text>
+<text x="60.0" y="827" font-size="12" font-weight="bold" text-anchor="middle">PK</text>
+<text x="86" y="827" font-size="12" text-decoration="underline" font-weight="bold">transaksi_key</text>
+<text x="236" y="827" font-size="12" fill="#666666">TINYINT</text>
+<line x1="40" y1="836" x2="330" y2="836" stroke="#6c8ebf"/>
+<text x="86" y="853" font-size="12">kanal</text>
+<text x="236" y="853" font-size="12" fill="#666666">VARCHAR(10)</text>
+<text x="86" y="879" font-size="12">metode_bayar</text>
+<text x="236" y="879" font-size="12" fill="#666666">VARCHAR(10)</text>
+<text x="86" y="905" font-size="12">tipe_pelanggan</text>
+<text x="236" y="905" font-size="12" fill="#666666">VARCHAR(10)</text>
+<rect x="700" y="750" width="290" height="238" fill="#ffffff" stroke="#6c8ebf"/>
+<rect x="700" y="750" width="290" height="30" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="845.0" y="769.5" font-size="12" font-weight="bold" text-anchor="middle">dim_waktu</text>
+<text x="720.0" y="797" font-size="12" font-weight="bold" text-anchor="middle">PK</text>
+<text x="746" y="797" font-size="12" text-decoration="underline" font-weight="bold">tanggal_key</text>
+<text x="896" y="797" font-size="12" fill="#666666">INT</text>
+<line x1="700" y1="806" x2="990" y2="806" stroke="#6c8ebf"/>
+<text x="746" y="823" font-size="12">tanggal</text>
+<text x="896" y="823" font-size="12" fill="#666666">DATE</text>
+<text x="746" y="849" font-size="12">hari_ke</text>
+<text x="896" y="849" font-size="12" fill="#666666">TINYINT</text>
+<text x="746" y="875" font-size="12">nama_hari</text>
+<text x="896" y="875" font-size="12" fill="#666666">VARCHAR(10)</text>
+<text x="746" y="901" font-size="12">bulan</text>
+<text x="896" y="901" font-size="12" fill="#666666">TINYINT</text>
+<text x="746" y="927" font-size="12">nama_bulan</text>
+<text x="896" y="927" font-size="12" fill="#666666">VARCHAR(10)</text>
+<text x="746" y="953" font-size="12">kuartal</text>
+<text x="896" y="953" font-size="12" fill="#666666">TINYINT</text>
+<text x="746" y="979" font-size="12">tahun</text>
+<text x="896" y="979" font-size="12" fill="#666666">SMALLINT</text>
+<rect x="1050" y="770" width="280" height="160" fill="#ffffff" stroke="#d6b656"/>
+<rect x="1050" y="770" width="280" height="30" fill="#fff2cc" stroke="#d6b656"/>
+<text x="1190.0" y="789.5" font-size="12" font-weight="bold" text-anchor="middle">fact_biaya_operasional</text>
+<text x="1070.0" y="817" font-size="12" font-weight="bold" text-anchor="middle">PK</text>
+<text x="1096" y="817" font-size="12" text-decoration="underline" font-weight="bold">biaya_key</text>
+<text x="1236" y="817" font-size="12" fill="#666666">BIGINT</text>
+<line x1="1050" y1="826" x2="1330" y2="826" stroke="#d6b656"/>
+<text x="1070.0" y="843" font-size="12" font-weight="bold" text-anchor="middle">FK</text>
+<text x="1096" y="843" font-size="12">tanggal_key</text>
+<text x="1236" y="843" font-size="12" fill="#666666">INT</text>
+<text x="1070.0" y="869" font-size="12" font-weight="bold" text-anchor="middle">FK</text>
+<text x="1096" y="869" font-size="12">jenis_pengeluaran_key</text>
+<text x="1236" y="869" font-size="12" fill="#666666">TINYINT</text>
+<text x="1096" y="895" font-size="12">no_pengeluaran</text>
+<text x="1236" y="895" font-size="12" fill="#666666">VARCHAR(20)</text>
+<line x1="1050" y1="904" x2="1330" y2="904" stroke="#d6b656"/>
+<text x="1096" y="921" font-size="12">nominal</text>
+<text x="1236" y="921" font-size="12" fill="#666666">DECIMAL(15,2)</text>
+<rect x="1390" y="783" width="290" height="134" fill="#ffffff" stroke="#6c8ebf"/>
+<rect x="1390" y="783" width="290" height="30" fill="#dae8fc" stroke="#6c8ebf"/>
+<text x="1535.0" y="802.5" font-size="12" font-weight="bold" text-anchor="middle">dim_jenis_pengeluaran</text>
+<text x="1410.0" y="830" font-size="12" font-weight="bold" text-anchor="middle">PK</text>
+<text x="1436" y="830" font-size="12" text-decoration="underline" font-weight="bold">jenis_pengeluaran_key</text>
+<text x="1586" y="830" font-size="12" fill="#666666">TINYINT</text>
+<line x1="1390" y1="839" x2="1680" y2="839" stroke="#6c8ebf"/>
+<text x="1436" y="856" font-size="12">kode_jenis</text>
+<text x="1586" y="856" font-size="12" fill="#666666">VARCHAR(20)</text>
+<text x="1436" y="882" font-size="12">nama_jenis</text>
+<text x="1586" y="882" font-size="12" fill="#666666">VARCHAR(50)</text>
+<text x="1436" y="908" font-size="12">kelompok_biaya</text>
+<text x="1586" y="908" font-size="12" fill="#666666">VARCHAR(10)</text>
+</svg>

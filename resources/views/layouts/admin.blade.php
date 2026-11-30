@@ -58,6 +58,7 @@
 
         .admin-main {
             width: calc(100% - 235px);
+            min-width: 0;
             margin-left: 235px;
         }
 
@@ -125,8 +126,6 @@
             ['admin.promos.*', '○', 'Promo'],
             ['admin.expenses.*', '◫', 'Pengeluaran'],
             ['admin.accounts.*', '◎', 'Akun'],
-            ['admin.reports.*', '▥', 'Laporan'],
-            ['admin.analitik*', '◈', 'Analitik DW'],
         ];
     @endphp
 
@@ -137,19 +136,7 @@
             <nav class="admin-nav">
                 @foreach ($adminMenu as [$pattern, $icon, $label])
                     @php
-                        $routeName = match ($pattern) {
-                            'admin.dashboard' => 'admin.dashboard',
-                            'admin.products.*' => 'admin.products.index',
-                            'admin.categories.*' => 'admin.categories.index',
-                            'admin.suppliers.*' => 'admin.suppliers.index',
-                            'admin.purchases.*' => 'admin.purchases.index',
-                            'admin.sales.*' => 'admin.sales.index',
-                            'admin.promos.*' => 'admin.promos.index',
-                            'admin.expenses.*' => 'admin.expenses.index',
-                            'admin.accounts.*' => 'admin.accounts.index',
-                            'admin.analitik*' => 'admin.analitik',
-                            default => 'admin.reports.index',
-                        };
+                        $routeName = str_ends_with($pattern, '.*') ? substr($pattern, 0, -1).'index' : $pattern;
                     @endphp
 
                     <a

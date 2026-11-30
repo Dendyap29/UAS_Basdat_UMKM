@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<transformation>
+  <info>
+    <name>05_dim_supplier</name>
+    <description>Supplier dan kota</description>
+    <trans_version>2.0</trans_version>
+    <trans_type>Normal</trans_type>
+    <directory>/</directory>
+  </info>
+  <connection>
+    <name>OLTP_umkm_pakaian</name>
+    <server/>
+    <type>MYSQL</type>
+    <access>JNDI</access>
+    <database>UMKM_OLTP</database>
+    <port>-1</port>
+    <username/>
+    <password/>
+  </connection>
+  <connection>
+    <name>DW_umkm_dw</name>
+    <server/>
+    <type>MYSQL</type>
+    <access>JNDI</access>
+    <database>UMKM_DW</database>
+    <port>-1</port>
+    <username/>
+    <password/>
+  </connection>
+  <order>
+    <hop><from>Ambil data supplier</from><to>Beri nomor supplier_key</to><enabled>Y</enabled></hop>
+    <hop><from>Beri nomor supplier_key</from><to>Simpan ke dim_supplier</to><enabled>Y</enabled></hop>
+  </order>
+  <step>
+    <name>Ambil data supplier</name>
+    <type>TableInput</type>
+    <description></description>
+    <distribute>Y</distribute>
+    <copies>1</copies>
+    <connection>OLTP_umkm_pakaian</connection>
+    <sql>-- Kota = bagian alamat setelah koma terakhir
+SELECT id_supplier, nama_supplier, TRIM(SUBSTRING_INDEX(alamat, ',', -1)) AS kota
+FROM supplier
+ORDER BY id_supplier</sql>
+    <limit>0</limit>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <lazy_conversion_active>N</lazy_conversion_active>
+    <GUI><xloc>120</xloc><yloc>100</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Beri nomor supplier_key</name>
+    <type>Sequence</type>
+    <description></description>
+    <distribute>Y</distribute>
+    <copies>1</copies>
+    <valuename>supplier_key</valuename>
+    <use_database>N</use_database>
+    <use_counter>Y</use_counter>
+    <counter_name>seq_supplier_key</counter_name>
+    <start_at>1</start_at>
+    <increment_by>1</increment_by>
+    <max_value>999999999</max_value>
+    <GUI><xloc>360</xloc><yloc>100</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Simpan ke dim_supplier</name>
+    <type>InsertUpdate</type>
+    <description></description>
+    <distribute>Y</distribute>
+    <copies>1</copies>
+    <connection>DW_umkm_dw</connection>
+    <commit>100</commit>
+    <update_bypassed>N</update_bypassed>
+    <lookup>
+      <schema/>
+      <table>dim_supplier</table>
+      <key><name>id_supplier</name><field>id_supplier</field><condition>=</condition><name2/></key>
+      <value><name>supplier_key</name><rename>supplier_key</rename><update>N</update></value>
+      <value><name>id_supplier</name><rename>id_supplier</rename><update>Y</update></value>
+      <value><name>nama_supplier</name><rename>nama_supplier</rename><update>Y</update></value>
+      <value><name>kota</name><rename>kota</rename><update>Y</update></value>
+    </lookup>
+    <GUI><xloc>600</xloc><yloc>100</yloc><draw>Y</draw></GUI>
+  </step>
+</transformation>

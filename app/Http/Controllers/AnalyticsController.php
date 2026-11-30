@@ -11,325 +11,526 @@ use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
- * Dashboard analitik FORMA. Hanya membaca Data Warehouse (koneksi "dw").
+ * Dashboard admin. Seluruh KPI dan grafik dibaca dari Data Warehouse (koneksi "dw").
  *
- * Aturan yang dijaga:
- * - Filter global hanya periode (tahun, kuartal) karena ketiga fakta punya dim_waktu.
- * - Perbandingan antar-fakta (drill-across) dihitung dengan mengagregasi tiap fakta sendiri
- *   pada dimensi bersama, lalu hasilnya digabung di PHP. Fakta tidak pernah di-JOIN langsung.
- * - Rasio (margin, rata-rata transaksi) dihitung dari total, bukan dirata-rata per baris.
+ * - Filter periode berlaku untuk ketiga fakta (lewat dim_waktu).
+ * - Filter kanal hanya untuk fakta penjualan; pembelian dan biaya tidak punya kanal.
+ * - Gabungan antar-fakta (drill-across) diringkas dulu per fakta, baru disatukan di PHP.
+ * - Margin dan rata-rata dihitung dari total, tidak dirata-rata per baris.
  */
 class AnalyticsController extends Controller
 {
-    private const NAMA_BULAN = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    private const BULAN = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+    private const HARI = [1 => 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+
+    private const UKURAN = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+
+    private ConnectionInterface $dw;
 
     public function index(Request $request)
     {
-        $filters = [
-            'tahun'   => $request->filled('tahun') ? (int) $request->query('tahun') : null,
-            'kuartal' => $request->filled('kuartal') ? (int) $request->query('kuartal') : null,
-            'level'   => $request->query('level') === 'kuartal' ? 'kuartal' : 'bulan',
-            'kat'     => trim((string) $request->query('kat', '')),
-            'produk'  => trim((string) $request->query('produk', '')),
-            'urut'    => $request->query('urut') === 'terendah' ? 'terendah' : 'tertinggi',
-        ];
-
-        $data = ['dwAvailable' => false, 'dwError' => null, 'filters' => $filters];
+        $data = ['siap' => false, 'pesan' => null, 'stokMenipis' => $this->stokMenipis()];
 
         try {
-            $required = ['dim_waktu', 'dim_produk', 'dim_pelanggan', 'dim_promo', 'dim_transaksi', 'dim_supplier',
-                'fact_penjualan', 'fact_pembelian', 'fact_pengeluaran'];
-            foreach ($required as $table) {
-                if (! Schema::connection('dw')->hasTable($table)) {
-                    throw new \RuntimeException("Tabel {$table} belum ada di umkm_dw.");
+            foreach (['dim_waktu', 'dim_produk', 'dim_promo', 'dim_transaksi', 'dim_supplier',
+                'dim_jenis_pengeluaran', 'fact_penjualan', 'fact_pembelian', 'fact_biaya_operasional'] as $tabel) {
+                if (! Schema::connection('dw')->hasTable($tabel)) {
+                    throw new \RuntimeException("Tabel {$tabel} belum ada di Data Warehouse.");
                 }
             }
 
-            $dw = DB::connection('dw');
-            if ((int) $dw->table('fact_penjualan')->count() === 0) {
-                throw new \RuntimeException('Tabel fakta masih kosong. Jalankan job Pentaho job_etl_umkm_dw.kjb.');
+            $this->dw = DB::connection('dw');
+            if (! $this->dw->table('fact_penjualan')->exists()) {
+                throw new \RuntimeException('Tabel fakta masih kosong.');
             }
 
-            $data = array_merge($data, $this->build($dw, $filters), ['dwAvailable' => true]);
+            $data = array_merge($data, $this->susun($request), ['siap' => true]);
         } catch (Throwable $e) {
-            $data['dwError'] = $e->getMessage();
+            report($e);
+            $data['pesan'] = $e->getMessage();
         }
 
-        return view('admin.analitik.index', $data);
+        return view('admin.dashboard', $data);
     }
 
-    private function build(ConnectionInterface $dw, array $f): array
+    private function susun(Request $request): array
     {
-        $time = function (Builder $q) use ($f): Builder {
-            if ($f['tahun']) {
-                $q->where('w.tahun', $f['tahun']);
-            }
-            if ($f['kuartal']) {
-                $q->where('w.kuartal', $f['kuartal']);
-            }
+        $waktu = $this->dw->table('dim_waktu')->orderBy('tanggal_key')->get();
+        $filter = $this->bacaFilter($request, $waktu);
 
-            return $q;
-        };
-        $sales = fn () => $time($dw->table('fact_penjualan as f')->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key'));
-        $buys = fn () => $time($dw->table('fact_pembelian as b')->join('dim_waktu as w', 'w.waktu_key', '=', 'b.waktu_key'));
-        $costs = fn () => $time($dw->table('fact_pengeluaran as e')->join('dim_waktu as w', 'w.waktu_key', '=', 'e.waktu_key'));
+        $hari = $this->pilihHari($waktu, $filter);
+        $kunci = $hari->pluck('tanggal_key')->map(fn ($k) => (int) $k);
+        $awal = (int) $kunci->min();
+        $akhir = (int) $kunci->max();
+        $kanal = $filter['kanal'];
 
-        // ---------------- KPI ----------------
-        $s = $sales()->selectRaw('COALESCE(SUM(f.pendapatan_bersih),0) omzet, COALESCE(SUM(f.hpp),0) hpp,
-                COALESCE(SUM(f.laba_kotor),0) laba, COALESCE(SUM(f.jumlah),0) unit,
-                COUNT(DISTINCT f.id_penjualan) trx, COALESCE(SUM(f.diskon_promo),0) diskon_promo')->first();
-        $pembelian = (float) $buys()->sum('b.total_biaya');
-        $operasional = (float) $costs()->sum('e.nominal');
-        $omzet = (float) $s->omzet;
-        $laba = (float) $s->laba;
+        $total = $this->ringkasPenjualan($awal, $akhir, $kanal);
+        $semuaKanal = $kanal ? $this->ringkasPenjualan($awal, $akhir, null) : $total;
+        $biaya = (float) $this->biaya($awal, $akhir)->sum('f.nominal');
+        $pembelian = (float) $this->pembelian($awal, $akhir)->sum('f.nilai_pembelian');
 
         $kpi = [
-            'omzet'            => $omzet,
-            'laba_kotor'       => $laba,
-            'margin'           => $omzet > 0 ? $laba / $omzet : null,
-            'hpp'              => (float) $s->hpp,
-            'operasional'      => $operasional,
-            'laba_operasional' => $laba - $operasional,
-            'pembelian'        => $pembelian,
-            'arus_kas'         => $omzet - $pembelian - $operasional,
-            'stok_bertambah'   => $pembelian - (float) $s->hpp, // = laba operasional - arus kas
-            'transaksi'        => (int) $s->trx,
-            'unit'             => (int) $s->unit,
-            'aov'              => $s->trx > 0 ? $omzet / $s->trx : 0,
-            'diskon_promo'     => (float) $s->diskon_promo,
+            'omzet' => $total['omzet'],
+            'laba_kotor' => $total['laba'],
+            'margin' => $total['omzet'] > 0 ? $total['laba'] / $total['omzet'] : null,
+            'laba_operasional' => $semuaKanal['laba'] - $biaya,
+            'transaksi' => $total['trx'],
+            'aov' => $total['trx'] > 0 ? $total['omzet'] / $total['trx'] : 0,
+            'unit' => $total['unit'],
         ];
 
-        // ---------------- V1 tren (roll-up / drill-down waktu) ----------------
-        $periodCols = $f['level'] === 'kuartal' ? ['w.tahun', 'w.kuartal'] : ['w.tahun', 'w.bulan'];
-        $trend = $sales()->select($periodCols)
-            ->selectRaw('SUM(f.pendapatan_bersih) omzet, SUM(f.laba_kotor) laba')
-            ->groupBy($periodCols)->orderBy($periodCols[0])->orderBy($periodCols[1])->get()
-            ->map(fn ($r) => (object) [
-                'label' => $f['level'] === 'kuartal' ? "Q{$r->kuartal} {$r->tahun}" : self::NAMA_BULAN[$r->bulan].' '.$r->tahun,
-                'omzet' => (float) $r->omzet, 'laba' => (float) $r->laba,
-            ]);
+        $tren = $this->tren($hari, $filter, $awal, $akhir);
+        $produk = $this->produk($awal, $akhir, $kanal);
 
-        // ---------------- V2 drill-across uang masuk vs keluar per bulan ----------------
-        $byMonth = fn (Builder $q, string $expr) => $q->select('w.tahun', 'w.bulan')->selectRaw("SUM({$expr}) v")
-            ->groupBy('w.tahun', 'w.bulan')->get()->keyBy(fn ($r) => $r->tahun * 100 + $r->bulan);
-        $mIn = $byMonth($sales(), 'f.pendapatan_bersih');
-        $mBuy = $byMonth($buys(), 'b.total_biaya');
-        $mCost = $byMonth($costs(), 'e.nominal');
-        $cash = $mIn->keys()->merge($mBuy->keys())->merge($mCost->keys())->unique()->sort()->values()
-            ->map(function ($k) use ($mIn, $mBuy, $mCost) {
-                $in = (float) ($mIn[$k]->v ?? 0);
-                $buy = (float) ($mBuy[$k]->v ?? 0);
-                $cost = (float) ($mCost[$k]->v ?? 0);
-
-                return (object) ['label' => self::NAMA_BULAN[$k % 100].' '.intdiv($k, 100), 'masuk' => $in,
-                    'pembelian' => $buy, 'operasional' => $cost, 'arus_kas' => $in - $buy - $cost];
-            });
-
-        // ---------------- V3 kinerja produk (drill-down + drill-across) ----------------
-        [$level, $keyCol, $labelCol] = match (true) {
-            $f['produk'] !== '' => ['varian', 'p.id_varian', null],
-            $f['kat'] !== '' => ['produk', 'p.id_produk', 'p.nama_produk'],
-            default => ['kategori', 'p.nama_kategori', 'p.nama_kategori'],
-        };
-        $scope = function (Builder $q) use ($f) {
-            if ($f['produk'] !== '') {
-                $q->where('p.id_produk', $f['produk']);
-            } elseif ($f['kat'] !== '') {
-                $q->where('p.nama_kategori', $f['kat']);
-            }
-
-            return $q;
-        };
-        $labelSelect = $level === 'varian' ? ['p.ukuran', 'p.warna'] : [$labelCol];
-        $salesByItem = $scope($sales()->join('dim_produk as p', 'p.produk_key', '=', 'f.produk_key'))
-            ->selectRaw("{$keyCol} k")->addSelect($labelSelect)
-            ->selectRaw('SUM(f.jumlah) unit, SUM(f.pendapatan_bersih) omzet, SUM(f.laba_kotor) laba, MAX(w.tanggal) terakhir')
-            ->groupBy(array_merge([$keyCol], $labelSelect))->get()->keyBy('k');
-        $buyByItem = $scope($buys()->join('dim_produk as p', 'p.produk_key', '=', 'b.produk_key'))
-            ->selectRaw("{$keyCol} k, SUM(b.jumlah) unit_beli")->groupBy($keyCol)->get()->keyBy('k');
-        $catalog = $scope($dw->table('dim_produk as p'))->selectRaw("{$keyCol} k")->addSelect($labelSelect)
-            ->distinct()->get()->keyBy('k');
-        $lastDate = $dw->table('fact_penjualan as f')->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')->max('w.tanggal');
-
-        $products = $catalog->map(function ($c, $k) use ($salesByItem, $buyByItem, $level, $labelCol, $lastDate) {
-            $s = $salesByItem[$k] ?? null;
-            $unit = (int) ($s->unit ?? 0);
-            $beli = (int) ($buyByItem[$k]->unit_beli ?? 0);
-            $omzet = (float) ($s->omzet ?? 0);
-            $terakhir = $s->terakhir ?? null;
-
-            return (object) [
-                'key'       => $k,
-                'label'     => $level === 'varian' ? "{$c->ukuran} / {$c->warna}" : $c->{str_replace('p.', '', $labelCol)},
-                'unit'      => $unit,
-                'omzet'     => $omzet,
-                'margin'    => $omzet > 0 ? ($s->laba / $omzet) : null,
-                'unit_beli' => $beli,
-                'selisih'   => $beli - $unit,
-                'terakhir'  => $terakhir,
-                'diam_hari' => $terakhir && $lastDate ? (int) round((strtotime($lastDate) - strtotime($terakhir)) / 86400) : null,
-            ];
-        })->sortBy([['unit', $f['urut'] === 'terendah' ? 'asc' : 'desc'], ['label', 'asc']])->values();
-        $productLevel = $level;
-        $productTitle = match ($level) {
-            'varian' => 'Varian produk '.($dw->table('dim_produk')->where('id_produk', $f['produk'])->value('nama_produk') ?? $f['produk']),
-            'produk' => 'Produk dalam kategori '.$f['kat'],
-            default => 'Semua kategori',
-        };
-
-        // Varian diam: masih ada sisa (unit dibeli - unit terjual > 0) tetapi tidak terjual >= 90 hari
-        // sampai tanggal data terakhir. Memakai seluruh periode karena yang dinilai adalah posisi saat ini.
-        $soldAll = $dw->table('fact_penjualan as f')->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->select('f.produk_key')->selectRaw('SUM(f.jumlah) unit, MAX(w.tanggal) terakhir')
-            ->groupBy('f.produk_key')->get()->keyBy('produk_key');
-        $boughtAll = $dw->table('fact_pembelian')->select('produk_key')->selectRaw('SUM(jumlah) unit')
-            ->groupBy('produk_key')->pluck('unit', 'produk_key');
-        $batas = $lastDate ? date('Y-m-d', strtotime($lastDate.' -90 days')) : null;
-        $slowVariants = $dw->table('dim_produk')->get()->map(function ($p) use ($soldAll, $boughtAll, $lastDate) {
-            $s = $soldAll[$p->produk_key] ?? null;
-            $p->terjual = (int) ($s->unit ?? 0);
-            $p->sisa = (int) ($boughtAll[$p->produk_key] ?? 0) - $p->terjual;
-            $p->terakhir = $s->terakhir ?? null;
-            $p->diam_hari = $p->terakhir && $lastDate ? (int) round((strtotime($lastDate) - strtotime($p->terakhir)) / 86400) : null;
-
-            return $p;
-        })->filter(fn ($p) => $p->sisa > 0 && $batas && ($p->terakhir === null || $p->terakhir <= $batas))
-            ->sortByDesc('diam_hari')->values();
-
-        // ---------------- V4 pivot ukuran x warna ----------------
-        $pivotRows = $scope($sales()->join('dim_produk as p', 'p.produk_key', '=', 'f.produk_key'))
-            ->select('p.ukuran', 'p.warna')->selectRaw('SUM(f.jumlah) unit')->groupBy('p.ukuran', 'p.warna')->get();
-        $sizeOrder = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
-        $sizes = $pivotRows->pluck('ukuran')->unique()
-            ->sortBy(fn ($u) => ($i = array_search($u, $sizeOrder, true)) === false ? 99 : $i)->values();
-        $colors = $pivotRows->groupBy('warna')->map->sum('unit')->sortDesc()->keys()->values();
-        $pivot = [];
-        foreach ($pivotRows as $r) {
-            $pivot[$r->ukuran][$r->warna] = (int) $r->unit;
-        }
-        $pivotMax = max([1, ...$pivotRows->pluck('unit')->map(fn ($v) => (int) $v)->all()]);
-
-        // ---------------- V5 promo ----------------
-        $promoAgg = $sales()->join('dim_promo as pr', 'pr.promo_key', '=', 'f.promo_key')
-            ->select('pr.promo_key', 'pr.nama_promo', 'pr.persen_diskon')
-            ->selectRaw('COUNT(DISTINCT f.id_penjualan) trx, SUM(f.pendapatan_bersih) omzet,
-                SUM(f.diskon_promo) diskon, SUM(f.laba_kotor) laba')
-            ->groupBy('pr.promo_key', 'pr.nama_promo', 'pr.persen_diskon')->get();
-        $promoDays = $time($dw->table('dim_promo as pr')
-            ->join('dim_waktu as w', fn ($j) => $j->on('w.tanggal', '>=', 'pr.tanggal_mulai')->on('w.tanggal', '<=', 'pr.tanggal_selesai')))
-            ->select('pr.promo_key')->selectRaw('COUNT(*) hari')->groupBy('pr.promo_key')->pluck('hari', 'promo_key');
-        $periodDays = (int) $time($dw->table('dim_waktu as w'))->count();
-        $promos = $promoAgg->map(fn ($r) => (object) [
-            'nama'     => $r->nama_promo,
-            'persen'   => (float) $r->persen_diskon,
-            'tanpa'    => (int) $r->promo_key === 0,
-            'trx'      => (int) $r->trx,
-            'omzet'    => (float) $r->omzet,
-            'diskon'   => (float) $r->diskon,
-            'margin'   => $r->omzet > 0 ? $r->laba / $r->omzet : null,
-            'hari'     => (int) $r->promo_key === 0 ? $periodDays : (int) ($promoDays[$r->promo_key] ?? 0),
-        ])->map(function ($p) {
-            $p->omzet_per_hari = $p->hari > 0 ? $p->omzet / $p->hari : null;
-
-            return $p;
-        })->sortBy([['tanpa', 'desc'], ['margin', 'desc']])->values();
-
-        // ---------------- V6 member vs guest per kanal + poin ----------------
-        $members = $sales()->join('dim_pelanggan as c', 'c.pelanggan_key', '=', 'f.pelanggan_key')
-            ->join('dim_transaksi as t', 't.transaksi_key', '=', 'f.transaksi_key')
-            ->select('t.kanal_penjualan', 'c.tipe_pelanggan')
-            ->selectRaw('COUNT(DISTINCT f.id_penjualan) trx, SUM(f.pendapatan_bersih) omzet')
-            ->groupBy('t.kanal_penjualan', 'c.tipe_pelanggan')->get();
-        $poin = $sales()->selectRaw('COALESCE(SUM(f.poin_didapat),0) didapat, COALESCE(SUM(f.poin_ditukar),0) ditukar,
-                COALESCE(SUM(f.diskon_poin),0) diskon')->first();
-        $topMembers = $sales()->join('dim_pelanggan as c', 'c.pelanggan_key', '=', 'f.pelanggan_key')
-            ->where('c.tipe_pelanggan', 'MEMBER')
-            ->select('c.id_akun', 'c.nama')
-            ->selectRaw('COUNT(DISTINCT f.id_penjualan) trx, SUM(f.pendapatan_bersih) omzet,
-                SUM(f.poin_didapat) - SUM(f.poin_ditukar) saldo_poin, MAX(w.tanggal) terakhir')
-            ->groupBy('c.id_akun', 'c.nama')->orderByDesc('saldo_poin')->limit(8)->get();
-
-        // ---------------- V7 pola hari x kanal ----------------
-        $days = $sales()->join('dim_transaksi as t', 't.transaksi_key', '=', 'f.transaksi_key')
-            ->select('w.hari_dalam_minggu', 'w.nama_hari', 't.kanal_penjualan')
-            ->selectRaw('COUNT(DISTINCT f.id_penjualan) trx')
-            ->groupBy('w.hari_dalam_minggu', 'w.nama_hari', 't.kanal_penjualan')->orderBy('w.hari_dalam_minggu')->get();
-        $dayLabels = $days->pluck('nama_hari')->unique()->values();
-        $dayCount = $time($dw->table('dim_waktu as w'))->select('w.hari_dalam_minggu')->selectRaw('COUNT(*) n')
-            ->groupBy('w.hari_dalam_minggu')->pluck('n', 'hari_dalam_minggu');
-        $daySeries = [];
-        foreach (['ONLINE', 'OFFLINE'] as $kanal) {
-            $daySeries[$kanal] = $days->where('kanal_penjualan', $kanal)->groupBy('hari_dalam_minggu')
-                ->map(fn ($g, $h) => round($g->sum('trx') / max(1, (int) ($dayCount[$h] ?? 1)), 1))->values()->all();
-        }
-
-        // ---------------- V8 uang keluar ----------------
-        $suppliers = $buys()->join('dim_supplier as sp', 'sp.supplier_key', '=', 'b.supplier_key')
-            ->select('sp.nama_supplier', 'sp.kota')
-            ->selectRaw('SUM(b.total_biaya) total, SUM(b.jumlah) unit')
-            ->groupBy('sp.nama_supplier', 'sp.kota')->orderByDesc('total')->get();
-        $expenses = $costs()->select('e.jenis_pengeluaran')->selectRaw('SUM(e.nominal) total')
-            ->groupBy('e.jenis_pengeluaran')->orderByDesc('total')->get();
-
-        // ---------------- metadata & insight (dihitung dari data, tidak ditulis manual) ----------------
-        $tahunList = $dw->table('fact_penjualan as f')->join('dim_waktu as w', 'w.waktu_key', '=', 'f.waktu_key')
-            ->distinct()->orderBy('w.tahun')->pluck('w.tahun');
-        $etl = Schema::connection('dw')->hasTable('etl_validasi')
-            ? $dw->table('etl_validasi')->selectRaw("MAX(dijalankan_pada) waktu, SUM(CASE WHEN status = 'PASS' THEN 1 ELSE 0 END) lulus, COUNT(*) total")->first()
-            : null;
-
-        $insights = $this->insights($kpi, $trend, $cash, $promos, $members, $poin, $daySeries, $dayLabels, $slowVariants);
-
-        return compact('kpi', 'trend', 'cash', 'products', 'productLevel', 'productTitle', 'sizes', 'colors', 'pivot',
-            'pivotMax', 'promos', 'members', 'poin', 'topMembers', 'dayLabels', 'daySeries', 'suppliers', 'expenses',
-            'tahunList', 'etl', 'insights', 'lastDate', 'slowVariants');
+        return [
+            'filter' => $filter,
+            'pilihanPeriode' => $this->pilihanPeriode($waktu),
+            'labelPeriode' => $this->labelPeriode($hari),
+            'dataSampai' => $this->tanggal((string) $this->dw->table('fact_penjualan as f')
+                ->join('dim_waktu as w', 'w.tanggal_key', '=', 'f.tanggal_key')->max('w.tanggal')),
+            'kpi' => $kpi,
+            'banding' => $this->banding($waktu, $filter, $kpi),
+            'tren' => $tren,
+            'waterfall' => [
+                'omzet' => $semuaKanal['omzet'],
+                'hpp' => $semuaKanal['hpp'],
+                'laba_kotor' => $semuaKanal['laba'],
+                'biaya' => $biaya,
+                'laba_operasional' => $semuaKanal['laba'] - $biaya,
+            ],
+            'arus' => ['masuk' => $semuaKanal['omzet'], 'pembelian' => $pembelian, 'biaya' => $biaya],
+            'treemap' => $produk['treemap'],
+            'topProduk' => $produk['top'],
+            'kategoriList' => $produk['kategori'],
+            'heatUkuran' => $this->heatUkuranWarna($awal, $akhir, $kanal, $filter['kat']),
+            'kanalMetode' => $this->kanalMetode($awal, $akhir, $kanal),
+            'memberGuest' => $this->memberGuest($awal, $akhir, $kanal),
+            'heatJam' => $this->heatHariJam($awal, $akhir, $kanal),
+            'promo' => $this->promo($hari, $awal, $akhir, $kanal),
+            'supplier' => $this->supplier($awal, $akhir),
+            'jenisBiaya' => $this->jenisBiaya($awal, $akhir),
+        ];
     }
 
-    private function insights(array $kpi, Collection $trend, Collection $cash, Collection $promos, Collection $members,
-        object $poin, array $daySeries, Collection $dayLabels, Collection $slowVariants): array
+    // ------------------------------------------------------------------ filter
+
+    private function bacaFilter(Request $request, Collection $waktu): array
     {
-        $rp = fn ($v) => 'Rp'.number_format($v, 0, ',', '.');
-        $pct = fn ($v) => number_format($v * 100, 1, ',', '.').'%';
-        $out = [];
+        $tahunAda = $waktu->pluck('tahun')->map(fn ($t) => (int) $t)->unique();
+        $periode = (string) $request->query('periode', '12bulan');
 
-        if ($trend->count() > 1) {
-            $hi = $trend->sortByDesc('omzet')->first();
-            $lo = $trend->sortBy('omzet')->first();
-            $out['tren'] = "Omzet tertinggi {$hi->label} ({$rp($hi->omzet)}), terendah {$lo->label} ({$rp($lo->omzet)}).";
-        }
-        $out['kas'] = 'Laba operasional '.$rp($kpi['laba_operasional']).' vs arus kas '.$rp($kpi['arus_kas'])
-            .'. Selisih '.$rp($kpi['stok_bertambah']).' adalah pembelian yang belum menjadi HPP, yaitu uang yang tertahan di stok.';
-        $minus = $cash->filter(fn ($c) => $c->arus_kas < 0);
-        if ($minus->isNotEmpty()) {
-            $out['kas'] .= ' Arus kas negatif pada '.$minus->pluck('label')->implode(', ').'.';
-        }
-        $base = $promos->firstWhere('tanpa', true);
-        $worst = $promos->where('tanpa', false)->filter(fn ($p) => $p->margin !== null)->sortBy('margin')->first();
-        if ($base && $worst) {
-            $out['promo'] = 'Margin tanpa promo '.$pct($base->margin).'; margin promo terendah '.$worst->nama
-                .' ('.$worst->persen.'% diskon) hanya '.$pct($worst->margin).'.';
-        }
-        $guest = $members->where('kanal_penjualan', 'OFFLINE')->where('tipe_pelanggan', 'GUEST')->sum('trx');
-        $offline = $members->where('kanal_penjualan', 'OFFLINE')->sum('trx');
-        if ($offline > 0) {
-            $out['member'] = number_format($guest, 0, ',', '.').' dari '.number_format($offline, 0, ',', '.')
-                .' transaksi toko ('.$pct($guest / $offline).') dilakukan guest.';
-        }
-        if ($poin->didapat > 0) {
-            $out['member'] = ($out['member'] ?? '').' Poin yang ditukar baru '.$pct($poin->ditukar / $poin->didapat).' dari poin yang didapat.';
-        }
-        $total = array_map(null, $daySeries['ONLINE'] ?? [], $daySeries['OFFLINE'] ?? []);
-        if ($total && $dayLabels->count() === count($total)) {
-            $sum = array_map(fn ($p) => ($p[0] ?? 0) + ($p[1] ?? 0), $total);
-            $idx = array_keys($sum, max($sum))[0];
-            $out['hari'] = 'Rata-rata transaksi per hari tertinggi pada '.$dayLabels[$idx].' ('.number_format(max($sum), 1, ',', '.')
-                .'), terendah '.number_format(min($sum), 1, ',', '.').' per hari.';
-        }
-        if ($slowVariants->isNotEmpty()) {
-            $out['produk'] = $slowVariants->count().' varian masih punya sisa stok ('
-                .number_format($slowVariants->sum('sisa'), 0, ',', '.').' unit) tetapi tidak terjual 90 hari atau lebih.';
+        if (! preg_match('/^(\d{4})(?:-(Q[1-4]|M(?:0[1-9]|1[0-2])))?$/', $periode, $m) || ! $tahunAda->contains((int) $m[1])) {
+            $periode = '12bulan';
         }
 
-        return $out;
+        $kanal = $request->query('kanal');
+        $kat = trim((string) $request->query('kat', ''));
+
+        return [
+            'periode' => $periode,
+            'kanal' => in_array($kanal, ['Online', 'Offline'], true) ? $kanal : null,
+            'kat' => $kat === '' ? null : $kat,
+            'level' => $request->query('level') === 'kuartal' ? 'kuartal' : 'bulan',
+        ];
+    }
+
+    private function pilihHari(Collection $waktu, array $filter): Collection
+    {
+        if ($filter['periode'] === '12bulan') {
+            $urut = $waktu->map(fn ($w) => $w->tahun * 12 + $w->bulan);
+            $batas = $urut->max() - 11;
+
+            return $waktu->filter(fn ($w) => $w->tahun * 12 + $w->bulan >= $batas)->values();
+        }
+
+        $tahun = (int) substr($filter['periode'], 0, 4);
+        $bagian = substr($filter['periode'], 5);
+        $hasil = $waktu->filter(function ($w) use ($tahun, $bagian) {
+            if ((int) $w->tahun !== $tahun) {
+                return false;
+            }
+            if (str_starts_with($bagian, 'Q')) {
+                return (int) $w->kuartal === (int) substr($bagian, 1);
+            }
+            if (str_starts_with($bagian, 'M')) {
+                return (int) $w->bulan === (int) substr($bagian, 1);
+            }
+
+            return true;
+        })->values();
+
+        return $hasil->isEmpty() ? $waktu : $hasil;
+    }
+
+    /** Daftar pilihan periode, hanya yang benar-benar ada di dim_waktu. */
+    private function pilihanPeriode(Collection $waktu): array
+    {
+        $pilihan = [];
+        foreach ($waktu->groupBy('tahun')->sortKeysDesc() as $tahun => $baris) {
+            $jumlahBulan = $baris->pluck('bulan')->unique()->count();
+            $isi = [(string) $tahun => "Tahun {$tahun} ({$jumlahBulan} bulan)"];
+            foreach ($baris->pluck('kuartal')->unique()->sort() as $k) {
+                $isi["{$tahun}-Q{$k}"] = "Kuartal {$k} {$tahun}";
+            }
+            foreach ($baris->pluck('bulan')->unique()->sort() as $b) {
+                $isi[sprintf('%d-M%02d', $tahun, $b)] = self::BULAN[(int) $b]." {$tahun}";
+            }
+            $pilihan[$tahun] = $isi;
+        }
+
+        return $pilihan;
+    }
+
+    private function labelPeriode(Collection $hari): string
+    {
+        return $this->tanggal((string) $hari->first()->tanggal).' – '.$this->tanggal((string) $hari->last()->tanggal);
+    }
+
+    private function tanggal(string $t): string
+    {
+        $w = strtotime($t);
+
+        return date('j', $w).' '.self::BULAN[(int) date('n', $w)].' '.date('Y', $w);
+    }
+
+    /** Perubahan terhadap periode sebelumnya, hanya untuk pilihan bulan atau kuartal. */
+    private function banding(Collection $waktu, array $filter, array $kpi): ?array
+    {
+        if (! preg_match('/^(\d{4})-(Q|M)(\d+)$/', $filter['periode'], $m)) {
+            return null;
+        }
+
+        [$tahun, $jenis, $nomor] = [(int) $m[1], $m[2], (int) $m[3] - 1];
+        if ($nomor === 0) {
+            $tahun--;
+            $nomor = $jenis === 'Q' ? 4 : 12;
+        }
+
+        $kolom = $jenis === 'Q' ? 'kuartal' : 'bulan';
+        $hari = $waktu->filter(fn ($w) => (int) $w->tahun === $tahun && (int) $w->{$kolom} === $nomor);
+        if ($hari->isEmpty()) {
+            return null;
+        }
+
+        $awal = (int) $hari->min('tanggal_key');
+        $akhir = (int) $hari->max('tanggal_key');
+        $lalu = $this->ringkasPenjualan($awal, $akhir, $filter['kanal']);
+        $laluSemua = $filter['kanal'] ? $this->ringkasPenjualan($awal, $akhir, null) : $lalu;
+        $sebelumnya = [
+            'omzet' => $lalu['omzet'],
+            'laba_kotor' => $lalu['laba'],
+            'laba_operasional' => $laluSemua['laba'] - (float) $this->biaya($awal, $akhir)->sum('f.nominal'),
+            'transaksi' => $lalu['trx'],
+            'aov' => $lalu['trx'] > 0 ? $lalu['omzet'] / $lalu['trx'] : 0,
+            'unit' => $lalu['unit'],
+        ];
+
+        $hasil = [];
+        foreach ($sebelumnya as $nama => $nilai) {
+            $hasil[$nama] = $nilai > 0 ? ($kpi[$nama] - $nilai) / $nilai : null;
+        }
+
+        return $hasil;
+    }
+
+    // ------------------------------------------------------------------ sumber fakta
+
+    private function penjualan(int $awal, int $akhir, ?string $kanal): Builder
+    {
+        $q = $this->dw->table('fact_penjualan as f')->whereBetween('f.tanggal_key', [$awal, $akhir]);
+
+        if ($kanal) {
+            $q->whereIn('f.transaksi_key', $this->dw->table('dim_transaksi')->where('kanal', $kanal)->pluck('transaksi_key'));
+        }
+
+        return $q;
+    }
+
+    private function pembelian(int $awal, int $akhir): Builder
+    {
+        return $this->dw->table('fact_pembelian as f')->whereBetween('f.tanggal_key', [$awal, $akhir]);
+    }
+
+    private function biaya(int $awal, int $akhir): Builder
+    {
+        return $this->dw->table('fact_biaya_operasional as f')->whereBetween('f.tanggal_key', [$awal, $akhir]);
+    }
+
+    private function ringkasPenjualan(int $awal, int $akhir, ?string $kanal): array
+    {
+        $r = $this->penjualan($awal, $akhir, $kanal)
+            ->selectRaw('SUM(f.omzet) omzet, SUM(f.hpp) hpp, SUM(f.laba_kotor) laba, SUM(f.qty) unit, COUNT(DISTINCT f.no_nota) trx')
+            ->first();
+
+        return [
+            'omzet' => (float) $r->omzet, 'hpp' => (float) $r->hpp, 'laba' => (float) $r->laba,
+            'unit' => (int) $r->unit, 'trx' => (int) $r->trx,
+        ];
+    }
+
+    // ------------------------------------------------------------------ 1. kinerja
+
+    /** Tren omzet, laba, uang masuk dan keluar. Satu bulan dipilih berarti turun ke harian. */
+    private function tren(Collection $hari, array $filter, int $awal, int $akhir): array
+    {
+        $level = str_contains($filter['periode'], '-M') ? 'tanggal' : $filter['level'];
+
+        $ember = [];
+        $label = [];
+        foreach ($hari as $w) {
+            $k = match ($level) {
+                'tanggal' => (string) $w->tanggal_key,
+                'kuartal' => $w->tahun.'-'.$w->kuartal,
+                default => $w->tahun.'-'.str_pad((string) $w->bulan, 2, '0', STR_PAD_LEFT),
+            };
+            $ember[(int) $w->tanggal_key] = $k;
+            $label[$k] = match ($level) {
+                'tanggal' => date('j', strtotime((string) $w->tanggal)).' '.self::BULAN[(int) $w->bulan],
+                'kuartal' => 'Q'.$w->kuartal.' '.$w->tahun,
+                default => self::BULAN[(int) $w->bulan].' '.substr((string) $w->tahun, 2),
+            };
+        }
+
+        $kosong = array_fill_keys(array_keys($label), 0.0);
+        $jumlah = function (Builder $q, string $kolom) use ($ember, $kosong): array {
+            $hasil = $kosong;
+            foreach ($q->select('f.tanggal_key')->selectRaw("SUM(f.{$kolom}) n")->groupBy('f.tanggal_key')->get() as $r) {
+                $hasil[$ember[(int) $r->tanggal_key]] += (float) $r->n;
+            }
+
+            return array_values($hasil);
+        };
+
+        $omzet = $jumlah($this->penjualan($awal, $akhir, $filter['kanal']), 'omzet');
+        $laba = $jumlah($this->penjualan($awal, $akhir, $filter['kanal']), 'laba_kotor');
+        $masuk = $filter['kanal'] ? $jumlah($this->penjualan($awal, $akhir, null), 'omzet') : $omzet;
+        $beli = $jumlah($this->pembelian($awal, $akhir), 'nilai_pembelian');
+        $ops = $jumlah($this->biaya($awal, $akhir), 'nominal');
+
+        return [
+            'level' => $level,
+            'label' => array_values($label),
+            'omzet' => $omzet,
+            'laba' => $laba,
+            'masuk' => $masuk,
+            'keluar' => array_map(fn ($a, $b) => $a + $b, $beli, $ops),
+        ];
+    }
+
+    // ------------------------------------------------------------------ 2. produk
+
+    private function produk(int $awal, int $akhir, ?string $kanal): array
+    {
+        $baris = $this->penjualan($awal, $akhir, $kanal)
+            ->join('dim_produk as p', 'p.produk_key', '=', 'f.produk_key')
+            ->select('p.kategori', 'p.id_produk', 'p.nama_produk')
+            ->selectRaw('SUM(f.omzet) omzet, SUM(f.laba_kotor) laba, SUM(f.qty) unit')
+            ->groupBy('p.kategori', 'p.id_produk', 'p.nama_produk')
+            ->get();
+
+        // Sell-through memakai penjualan semua kanal karena stok yang dibeli tidak dipisah per kanal.
+        $terjual = $this->penjualan($awal, $akhir, null)
+            ->join('dim_produk as p', 'p.produk_key', '=', 'f.produk_key')
+            ->select('p.id_produk')->selectRaw('SUM(f.qty) unit')->groupBy('p.id_produk')->pluck('unit', 'id_produk');
+        $dibeli = $this->pembelian($awal, $akhir)
+            ->join('dim_produk as p', 'p.produk_key', '=', 'f.produk_key')
+            ->select('p.id_produk')->selectRaw('SUM(f.qty_beli) unit')->groupBy('p.id_produk')->pluck('unit', 'id_produk');
+
+        $kategori = $baris->groupBy('kategori')->map(fn ($g, $nama) => [
+            'nama' => $nama,
+            'omzet' => (float) $g->sum('omzet'),
+            'margin' => $g->sum('omzet') > 0 ? $g->sum('laba') / $g->sum('omzet') : 0,
+            'produk' => $g->sortByDesc('omzet')->map(fn ($r) => [
+                'nama' => $r->nama_produk,
+                'omzet' => (float) $r->omzet,
+                'margin' => $r->omzet > 0 ? $r->laba / $r->omzet : 0,
+            ])->values()->all(),
+        ])->sortByDesc('omzet')->values();
+
+        $top = $baris->sortByDesc('omzet')->take(10)->map(fn ($r) => [
+            'nama' => $r->nama_produk,
+            'kategori' => $r->kategori,
+            'unit' => (int) $r->unit,
+            'omzet' => (float) $r->omzet,
+            'margin' => $r->omzet > 0 ? $r->laba / $r->omzet : null,
+            'sell_through' => ($dibeli[$r->id_produk] ?? 0) > 0 ? ($terjual[$r->id_produk] ?? 0) / $dibeli[$r->id_produk] : null,
+        ])->values()->all();
+
+        return [
+            'treemap' => $kategori->all(),
+            'top' => $top,
+            'kategori' => $this->dw->table('dim_produk')->distinct()->orderBy('kategori')->pluck('kategori')->all(),
+        ];
+    }
+
+    private function heatUkuranWarna(int $awal, int $akhir, ?string $kanal, ?string $kat): array
+    {
+        $q = $this->penjualan($awal, $akhir, $kanal)->join('dim_produk as p', 'p.produk_key', '=', 'f.produk_key');
+        if ($kat) {
+            $q->where('p.kategori', $kat);
+        }
+        $baris = $q->select('p.ukuran', 'p.warna')->selectRaw('SUM(f.qty) unit')->groupBy('p.ukuran', 'p.warna')->get();
+
+        $nilai = [];
+        foreach ($baris as $r) {
+            $nilai[$r->ukuran][$r->warna] = (int) $r->unit;
+        }
+
+        return [
+            'ukuran' => $baris->pluck('ukuran')->unique()
+                ->sortBy(fn ($u) => ($i = array_search($u, self::UKURAN, true)) === false ? 99 : $i)->values()->all(),
+            'warna' => $baris->groupBy('warna')->map->sum('unit')->sortDesc()->keys()->all(),
+            'nilai' => $nilai,
+            'maks' => (int) ($baris->max('unit') ?? 0),
+        ];
+    }
+
+    // ------------------------------------------------------------------ 3. pelanggan
+
+    private function kanalMetode(int $awal, int $akhir, ?string $kanal): array
+    {
+        return $this->penjualan($awal, $akhir, $kanal)
+            ->join('dim_transaksi as t', 't.transaksi_key', '=', 'f.transaksi_key')
+            ->select('t.kanal', 't.metode_bayar')->selectRaw('SUM(f.omzet) omzet')
+            ->groupBy('t.kanal', 't.metode_bayar')->orderByDesc('t.kanal')->orderBy('t.metode_bayar')->get()
+            ->map(fn ($r) => ['kanal' => $r->kanal, 'metode' => $r->metode_bayar, 'omzet' => (float) $r->omzet])->all();
+    }
+
+    /** Hanya kanal Offline: pembeli online pasti member, jadi tidak adil dibandingkan. */
+    private function memberGuest(int $awal, int $akhir, ?string $kanal): array
+    {
+        if ($kanal === 'Online') {
+            return [];
+        }
+
+        return $this->penjualan($awal, $akhir, 'Offline')
+            ->join('dim_transaksi as t', 't.transaksi_key', '=', 'f.transaksi_key')
+            ->select('t.tipe_pelanggan')->selectRaw('SUM(f.omzet) omzet, COUNT(DISTINCT f.no_nota) trx')
+            ->groupBy('t.tipe_pelanggan')->orderByDesc('t.tipe_pelanggan')->get()
+            ->map(fn ($r) => [
+                'tipe' => $r->tipe_pelanggan, 'omzet' => (float) $r->omzet, 'trx' => (int) $r->trx,
+                'aov' => $r->trx > 0 ? $r->omzet / $r->trx : 0,
+            ])->all();
+    }
+
+    private function heatHariJam(int $awal, int $akhir, ?string $kanal): array
+    {
+        $baris = $this->penjualan($awal, $akhir, $kanal)
+            ->join('dim_waktu as w', 'w.tanggal_key', '=', 'f.tanggal_key')
+            ->select('w.hari_ke', 'f.jam')->selectRaw('COUNT(DISTINCT f.no_nota) trx')
+            ->groupBy('w.hari_ke', 'f.jam')->get();
+
+        $nilai = [];
+        foreach ($baris as $r) {
+            $nilai[(int) $r->hari_ke][(int) $r->jam] = (int) $r->trx;
+        }
+        $puncak = $baris->sortByDesc('trx')->first();
+
+        return [
+            'hari' => self::HARI,
+            'jam' => $baris->isEmpty() ? [] : range((int) $baris->min('jam'), (int) $baris->max('jam')),
+            'nilai' => $nilai,
+            'maks' => (int) ($baris->max('trx') ?? 0),
+            'puncak' => $puncak ? self::HARI[(int) $puncak->hari_ke].' pukul '.$puncak->jam.'.00' : null,
+        ];
+    }
+
+    // ------------------------------------------------------------------ 4. promo
+
+    /**
+     * Uplift = unit per hari saat promo dibanding unit per hari produk yang sama tanpa promo.
+     * Hari tanpa promo = jumlah hari periode dikurangi seluruh hari promo produk tersebut.
+     */
+    private function promo(Collection $hari, int $awal, int $akhir, ?string $kanal): array
+    {
+        $baris = $this->penjualan($awal, $akhir, $kanal)
+            ->join('dim_produk as p', 'p.produk_key', '=', 'f.produk_key')
+            ->select('f.promo_key', 'p.id_produk')
+            ->selectRaw('SUM(f.qty) unit, SUM(f.omzet) omzet, SUM(f.laba_kotor) laba, SUM(f.diskon_promo) diskon')
+            ->groupBy('f.promo_key', 'p.id_produk')->get();
+
+        $promo = $this->dw->table('dim_promo')->where('promo_key', '>', 0)->orderBy('promo_key')->get();
+        $lamaPromo = [];
+        foreach ($promo as $pr) {
+            $lamaPromo[$pr->promo_key] = $hari->filter(fn ($w) => substr((string) $w->tanggal, 0, 10) >= substr((string) $pr->tanggal_mulai, 0, 10)
+                && substr((string) $w->tanggal, 0, 10) <= substr((string) $pr->tanggal_selesai, 0, 10))->count();
+        }
+
+        $hariPromoProduk = [];
+        foreach ($baris->where('promo_key', '>', 0) as $r) {
+            $hariPromoProduk[$r->id_produk] = ($hariPromoProduk[$r->id_produk] ?? 0) + ($lamaPromo[$r->promo_key] ?? 0);
+        }
+        $unitNormal = $baris->where('promo_key', 0)->pluck('unit', 'id_produk');
+
+        $hasil = [];
+        foreach ($promo as $pr) {
+            $milik = $baris->where('promo_key', $pr->promo_key);
+            $lama = $lamaPromo[$pr->promo_key];
+            if ($milik->isEmpty() || $lama === 0) {
+                continue;
+            }
+
+            $dasar = 0.0;
+            foreach ($milik as $r) {
+                $hariNormal = $hari->count() - ($hariPromoProduk[$r->id_produk] ?? 0);
+                $dasar += $hariNormal > 0 ? ($unitNormal[$r->id_produk] ?? 0) / $hariNormal : 0;
+            }
+            $omzet = (float) $milik->sum('omzet');
+
+            $hasil[] = [
+                'nama' => $pr->nama_promo,
+                'persen' => (float) $pr->persen_diskon,
+                'hari' => $lama,
+                'unit' => (int) $milik->sum('unit'),
+                'omzet' => $omzet,
+                'diskon' => (float) $milik->sum('diskon'),
+                'margin' => $omzet > 0 ? $milik->sum('laba') / $omzet : 0,
+                'uplift' => $dasar > 0 ? ($milik->sum('unit') / $lama) / $dasar - 1 : null,
+            ];
+        }
+
+        usort($hasil, fn ($a, $b) => ($b['uplift'] ?? -INF) <=> ($a['uplift'] ?? -INF));
+
+        $normal = $baris->where('promo_key', 0);
+
+        return [
+            'daftar' => $hasil,
+            'margin_normal' => $normal->sum('omzet') > 0 ? $normal->sum('laba') / $normal->sum('omzet') : null,
+        ];
+    }
+
+    // ------------------------------------------------------------------ 5. pengeluaran
+
+    private function supplier(int $awal, int $akhir): array
+    {
+        return $this->pembelian($awal, $akhir)
+            ->join('dim_supplier as s', 's.supplier_key', '=', 'f.supplier_key')
+            ->select('s.nama_supplier', 's.kota')->selectRaw('SUM(f.nilai_pembelian) nilai')
+            ->groupBy('s.supplier_key', 's.nama_supplier', 's.kota')->orderByDesc('nilai')->get()
+            ->map(fn ($r) => ['nama' => $r->nama_supplier, 'kota' => $r->kota, 'nilai' => (float) $r->nilai])->all();
+    }
+
+    private function jenisBiaya(int $awal, int $akhir): array
+    {
+        return $this->biaya($awal, $akhir)
+            ->join('dim_jenis_pengeluaran as j', 'j.jenis_pengeluaran_key', '=', 'f.jenis_pengeluaran_key')
+            ->select('j.nama_jenis', 'j.kelompok_biaya')->selectRaw('SUM(f.nominal) nilai')
+            ->groupBy('j.jenis_pengeluaran_key', 'j.nama_jenis', 'j.kelompok_biaya')
+            ->orderBy('j.kelompok_biaya')->orderByDesc('nilai')->get()
+            ->map(fn ($r) => ['nama' => $r->nama_jenis, 'kelompok' => $r->kelompok_biaya, 'nilai' => (float) $r->nilai])->all();
+    }
+
+    // ------------------------------------------------------------------ operasional (OLTP)
+
+    /** Stok adalah data berjalan, jadi dibaca langsung dari aplikasi, bukan dari DW. */
+    private function stokMenipis(): Collection
+    {
+        return DB::table('varian_produk as v')
+            ->join('produk as p', 'v.id_produk', '=', 'p.id_produk')
+            ->where('p.status_produk', 'AKTIF')
+            ->whereColumn('v.stok', '<=', 'v.stok_minimum')
+            ->select('p.nama_produk', 'v.ukuran', 'v.warna', 'v.stok', 'v.stok_minimum')
+            ->orderBy('v.stok')->orderBy('p.nama_produk')->limit(8)->get();
     }
 }

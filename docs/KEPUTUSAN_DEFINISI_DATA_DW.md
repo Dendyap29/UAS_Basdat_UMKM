@@ -1,6 +1,6 @@
 # Keputusan Definisi Data & Audit Masalah (sebelum desain fakta)
 
-Status: **OLTP sudah diperbaiki (D3, D4, M4 diterapkan, lihat bagian 5); DW/ETL/dashboard belum** · Dibuat 30 Nov 2026 · Dasar: rancangan dashboard revisi (KPI 6 + V1–V11).
+Status: **OLTP sudah diperbaiki (D3, D4, M4 diterapkan, lihat bagian 5); DW, ETL, OLAP, dan dashboard sudah mengikuti keputusan ini** · Dibuat 30 Nov 2026 · Dasar: rancangan dashboard revisi (KPI 6 + V1–V11).
 
 Dokumen ini mengunci *arti setiap angka* di dashboard sebelum fakta dan dimensi ditentukan. Angka di bagian 1–2 adalah hasil audit data **sebelum** perbaikan. Angka acuan **sesudah** perbaikan OLTP ada di bagian 5.
 
@@ -132,7 +132,7 @@ Daftar validasi final ada di [KONSEP_STAR_SCHEMA_DW.md](KONSEP_STAR_SCHEMA_DW.md
 * Seeder: hitung HPP secara kronologis, pola jam realistis (M4), promo tetap tidak tumpang tindih.
 * Audit `database/audit_oltp.sql` ditambah cek margin promo dan HPP.
 
-**DW/ETL (belum):** mengikuti desain final 3 fakta + 6 dimensi di [KONSEP_STAR_SCHEMA_DW.md](KONSEP_STAR_SCHEMA_DW.md): filter SELESAI, salin `hpp_satuan`, simpan `omzet` dan `diskon_promo`, dan validasi bagian 7 dokumen itu.
+**DW/ETL (sudah):** mengikuti desain final 3 fakta + 6 dimensi di [KONSEP_STAR_SCHEMA_DW.md](KONSEP_STAR_SCHEMA_DW.md): filter SELESAI, salin `hpp_satuan`, simpan `omzet` dan `diskon_promo`, dan validasi bagian 7 dokumen itu.
 
 **Dashboard:** label "semua kanal" (D5), default 12 bulan terakhir (D6), baseline promo (M5).
 
@@ -176,4 +176,4 @@ Daftar validasi final ada di [KONSEP_STAR_SCHEMA_DW.md](KONSEP_STAR_SCHEMA_DW.md
 | Tidak masuk DW | 70 GAGAL/BATAL (Rp55.183.790), 5 DIPROSES + 4 DIKIRIM (Rp5.549.150) |
 | Margin promo terendah / rata-rata | 11,9% / 27,8% (non-promo ±41%) |
 
-**Belum dikerjakan:** ETL Pentaho (filter SELESAI, salin `hpp_satuan`, omzet kotor dan diskon), DW, dashboard, dan dump `database/dump/*.sql`. Dump sengaja belum diperbarui supaya dump OLTP dan DW tetap berpasangan; keduanya diperbarui bersamaan setelah DW selesai. Sampai saat itu, angka di laporan dan dokumen lain masih angka lama.
+ETL, DW, OLAP, dashboard, dan dump sudah diperbarui mengikuti keputusan ini.

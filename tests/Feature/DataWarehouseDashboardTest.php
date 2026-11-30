@@ -6,15 +6,16 @@ use App\Models\Akun;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
- * Tes skema DW (3 fakta, 6 dimensi) dan dashboard analitik.
+ * Tes skema DW (3 fakta, 6 dimensi) dan dashboard admin.
  *
- * ETL resmi adalah job Pentaho (tidak bisa dijalankan dari PHPUnit), jadi DW diisi dengan
- * data kecil yang nilainya diketahui. Rekonsiliasi ETL terhadap OLTP diuji oleh
- * transformasi 10_validasi_etl.ktr / database/dw/validasi_etl.sql.
+ * ETL resmi adalah job Pentaho (tidak bisa dijalankan dari PHPUnit), jadi DW diisi data
+ * kecil yang nilainya diketahui. Rekonsiliasi ETL terhadap OLTP diuji oleh
+ * transformasi 10_validasi_etl.ktr.
  */
 class DataWarehouseDashboardTest extends TestCase
 {
@@ -46,143 +47,148 @@ class DataWarehouseDashboardTest extends TestCase
     public function test_dw_schema_has_exactly_three_facts_and_six_dimensions(): void
     {
         $dw = Schema::connection('dw');
-
-        foreach (['fact_penjualan', 'fact_pembelian', 'fact_pengeluaran'] as $fact) {
-            $this->assertTrue($dw->hasTable($fact), "{$fact} harus ada");
-        }
-        foreach (['dim_waktu', 'dim_produk', 'dim_pelanggan', 'dim_promo', 'dim_transaksi', 'dim_supplier'] as $dim) {
-            $this->assertTrue($dw->hasTable($dim), "{$dim} harus ada");
-        }
-        foreach (['fact_stok_bulanan', 'dim_staf', 'dim_customer', 'dim_jenis_pengeluaran'] as $removed) {
-            $this->assertFalse($dw->hasTable($removed), "{$removed} sudah dihapus dari desain final");
-        }
-
         $tables = collect(DB::connection('dw')->select("SELECT name FROM sqlite_master WHERE type = 'table'"))->pluck('name');
+
         $this->assertSame(3, $tables->filter(fn ($t) => str_starts_with($t, 'fact_'))->count());
         $this->assertSame(6, $tables->filter(fn ($t) => str_starts_with($t, 'dim_'))->count());
-
-        // Grain & measure kunci
-        $this->assertTrue($dw->hasColumns('fact_penjualan', ['id_penjualan', 'id_detail_penjualan', 'pendapatan_bersih', 'hpp', 'laba_kotor', 'poin_didapat']));
-        $this->assertFalse($dw->hasColumn('fact_penjualan', 'harga_satuan'), 'harga satuan non-additive tidak disimpan');
-        $this->assertFalse($dw->hasColumn('fact_pembelian', 'staf_key'));
-        $this->assertTrue($dw->hasColumn('fact_pengeluaran', 'jenis_pengeluaran'), 'jenis pengeluaran = degenerate dimension');
+        $this->assertTrue($dw->hasColumns('fact_penjualan', [
+            'tanggal_key', 'produk_key', 'promo_key', 'transaksi_key',
+            'no_nota', 'jam', 'qty', 'omzet', 'diskon_promo', 'hpp', 'laba_kotor',
+        ]));
+        $this->assertTrue($dw->hasColumns('fact_pembelian', ['tanggal_key', 'produk_key', 'supplier_key', 'qty_beli', 'nilai_pembelian']));
+        $this->assertTrue($dw->hasColumns('fact_biaya_operasional', ['tanggal_key', 'jenis_pengeluaran_key', 'nominal']));
     }
 
-    public function test_etl_is_not_run_from_laravel(): void
+    public function test_etl_is_not_run_from_laravel_and_old_report_pages_are_gone(): void
     {
         $this->assertArrayNotHasKey('dw:sync', Artisan::all());
-        $this->assertFalse(\Illuminate\Support\Facades\Route::has('admin.analitik.sync'));
+        $this->assertFalse(Route::has('admin.reports.index'));
+        $this->assertFalse(Route::has('admin.analitik'));
     }
 
     public function test_dashboard_explains_missing_dw_data(): void
     {
-        $this->actingAs($this->admin)->get(route('admin.analitik'))
+        $this->actingAs($this->admin)->get(route('admin.dashboard'))
             ->assertOk()
             ->assertSee('Data Warehouse belum siap')
             ->assertSee('job_etl_umkm_dw.kjb');
     }
 
-    public function test_dashboard_kpi_and_drill_across_match_fact_tables(): void
+    public function test_kpi_comes_from_fact_tables(): void
     {
         $this->loadFixture();
 
-        // Omzet 1.200.000 + 450.000 = 1.650.000; HPP 900.000; laba 750.000
-        // Pembelian 1.000.000; operasional 100.000
-        $this->actingAs($this->admin)->get(route('admin.analitik'))
-            ->assertOk()
-            ->assertSee('Rp1.650.000')                 // omzet
-            ->assertSee('2 transaksi')                 // COUNT DISTINCT nota, bukan jumlah baris (3)
-            ->assertSee('Rp750.000')                   // laba kotor
-            ->assertSee('Rp650.000')                   // laba operasional = 750.000 - 100.000
-            ->assertSee('Rp550.000')                   // arus kas = 1.650.000 - 1.000.000 - 100.000
-            ->assertSee('Selisih Rp100.000')           // laba op - arus kas = pembelian - HPP
-            ->assertSee('validasi ETL <b>1/1 PASS</b>', false);
+        $kpi = $this->dashboard()->viewData('kpi');
+
+        $this->assertSame(1650000.0, $kpi['omzet']);
+        $this->assertSame(750000.0, $kpi['laba_kotor']);
+        $this->assertSame(650000.0, $kpi['laba_operasional']);   // 750.000 - biaya 100.000
+        $this->assertSame(2, $kpi['transaksi']);                 // nota unik, bukan jumlah baris (3)
+        $this->assertSame(825000.0, $kpi['aov']);
+        $this->assertSame(5, $kpi['unit']);
     }
 
-    public function test_period_filter_slices_all_facts(): void
+    public function test_drill_across_combines_each_fact_separately(): void
     {
         $this->loadFixture();
 
-        // Januari & Februari 2026 sama-sama Q1, jadi seluruh omzet tetap masuk
-        $this->actingAs($this->admin)->get(route('admin.analitik', ['tahun' => 2026, 'kuartal' => 1]))
-            ->assertOk()
-            ->assertSee('Rp1.650.000');               // Januari & Februari sama-sama Q1
+        $view = $this->dashboard();
 
-        $this->actingAs($this->admin)->get(route('admin.analitik', ['tahun' => 2025]))
-            ->assertOk()
-            ->assertSee('Rp0');
+        $this->assertSame(['masuk' => 1650000.0, 'pembelian' => 1000000.0, 'biaya' => 100000.0], $view->viewData('arus'));
+        $tren = $view->viewData('tren');
+        $this->assertSame([1200000.0, 450000.0], $tren['masuk']);
+        $this->assertSame([1100000.0, 0.0], $tren['keluar']);
     }
 
-    public function test_product_drill_down_compares_bought_and_sold_units(): void
+    public function test_channel_filter_applies_to_sales_only(): void
     {
         $this->loadFixture();
 
-        // Level kategori: Kaos terjual 3 unit (Rp900.000), dibeli 10 unit
-        $this->actingAs($this->admin)->get(route('admin.analitik'))
-            ->assertSeeInOrder(['Kaos', '3', 'Rp900.000']);
+        $view = $this->dashboard(['kanal' => 'Online']);
 
-        // Drill ke kategori Kaos -> produk
-        $this->actingAs($this->admin)->get(route('admin.analitik', ['kat' => 'Kaos']))
-            ->assertSee('Produk dalam kategori Kaos')
-            ->assertSee('Kaos Basic');
+        $this->assertSame(1200000.0, $view->viewData('kpi')['omzet']);
+        $this->assertSame(650000.0, $view->viewData('kpi')['laba_operasional']);   // tetap semua kanal
+        $this->assertSame([], $view->viewData('memberGuest'));
+    }
 
-        // Drill ke produk -> varian
-        $this->actingAs($this->admin)->get(route('admin.analitik', ['kat' => 'Kaos', 'produk' => 'PRD1']))
-            ->assertSee('M / hitam');
+    public function test_month_filter_drills_down_to_days_and_compares_previous_month(): void
+    {
+        $this->loadFixture();
+
+        $view = $this->dashboard(['periode' => '2026-M02']);
+
+        $this->assertSame(450000.0, $view->viewData('kpi')['omzet']);
+        $this->assertSame('tanggal', $view->viewData('tren')['level']);
+        $this->assertEqualsWithDelta(-0.625, $view->viewData('banding')['omzet'], 0.0001);
+    }
+
+    public function test_product_promo_and_expense_visuals(): void
+    {
+        $this->loadFixture();
+
+        $view = $this->dashboard();
+
+        $top = collect($view->viewData('topProduk'))->firstWhere('nama', 'Kaos Basic');
+        $this->assertSame(3, $top['unit']);
+        $this->assertEqualsWithDelta(0.3, $top['sell_through'], 0.0001);       // 3 terjual / 10 dibeli
+
+        $promo = $view->viewData('promo')['daftar'][0];
+        $this->assertSame('Promo Uji', $promo['nama']);
+        $this->assertSame(1, $promo['hari']);
+        $this->assertEqualsWithDelta(0.0, $promo['uplift'], 0.0001);           // 1 unit/hari saat promo = 1 unit/hari tanpa promo
+
+        $this->assertSame('Tetap', $view->viewData('jenisBiaya')[0]['kelompok']);
+        $this->assertSame('Supplier Uji', $view->viewData('supplier')[0]['nama']);
+    }
+
+    private function dashboard(array $query = [])
+    {
+        return $this->actingAs($this->admin)->get(route('admin.dashboard', $query))->assertOk()->assertSee('window.FORMA', false)
+            ->assertDontSee('@else', false)->assertDontSee('@endif', false);
     }
 
     private function loadFixture(): void
     {
         $dw = DB::connection('dw');
 
+        $hari = fn (int $key, string $tgl, int $hariKe, string $nama, int $bulan, string $namaBulan) => [
+            'tanggal_key' => $key, 'tanggal' => $tgl, 'hari_ke' => $hariKe, 'nama_hari' => $nama,
+            'bulan' => $bulan, 'nama_bulan' => $namaBulan, 'kuartal' => 1, 'tahun' => 2026,
+        ];
         $dw->table('dim_waktu')->insert([
-            ['waktu_key' => 20260105, 'tanggal' => '2026-01-05', 'hari_dalam_minggu' => 1, 'nama_hari' => 'Senin', 'jenis_hari' => 'Hari kerja', 'bulan' => 1, 'nama_bulan' => 'Januari', 'kuartal' => 1, 'tahun' => 2026],
-            ['waktu_key' => 20260110, 'tanggal' => '2026-01-10', 'hari_dalam_minggu' => 6, 'nama_hari' => 'Sabtu', 'jenis_hari' => 'Akhir pekan', 'bulan' => 1, 'nama_bulan' => 'Januari', 'kuartal' => 1, 'tahun' => 2026],
-            ['waktu_key' => 20260210, 'tanggal' => '2026-02-10', 'hari_dalam_minggu' => 2, 'nama_hari' => 'Selasa', 'jenis_hari' => 'Hari kerja', 'bulan' => 2, 'nama_bulan' => 'Februari', 'kuartal' => 1, 'tahun' => 2026],
+            $hari(20260105, '2026-01-05', 1, 'Senin', 1, 'Januari'),
+            $hari(20260210, '2026-02-10', 2, 'Selasa', 2, 'Februari'),
         ]);
         $dw->table('dim_produk')->insert([
-            ['produk_key' => 1, 'id_varian' => 'VAR1', 'ukuran' => 'M', 'warna' => 'hitam', 'id_produk' => 'PRD1', 'nama_produk' => 'Kaos Basic', 'nama_kategori' => 'Kaos'],
-            ['produk_key' => 2, 'id_varian' => 'VAR2', 'ukuran' => 'L', 'warna' => 'olive', 'id_produk' => 'PRD2', 'nama_produk' => 'Jaket Kerja', 'nama_kategori' => 'Jaket'],
-        ]);
-        $dw->table('dim_pelanggan')->insert([
-            ['pelanggan_key' => 0, 'id_akun' => '-', 'nama' => 'Guest (non-member)', 'tipe_pelanggan' => 'GUEST', 'tanggal_daftar' => null],
-            ['pelanggan_key' => 1, 'id_akun' => 'CUST1', 'nama' => 'Member Uji', 'tipe_pelanggan' => 'MEMBER', 'tanggal_daftar' => '2026-01-01'],
+            ['produk_key' => 1, 'id_varian' => 'VAR1', 'id_produk' => 'PRD1', 'kategori' => 'Kaos', 'nama_produk' => 'Kaos Basic', 'ukuran' => 'M', 'warna' => 'hitam'],
+            ['produk_key' => 2, 'id_varian' => 'VAR2', 'id_produk' => 'PRD2', 'kategori' => 'Jaket', 'nama_produk' => 'Jaket Kerja', 'ukuran' => 'L', 'warna' => 'olive'],
         ]);
         $dw->table('dim_promo')->insert([
-            ['promo_key' => 0, 'id_promo' => '-', 'nama_promo' => 'Tanpa promo', 'persen_diskon' => 0, 'kelompok_diskon' => 'Tanpa promo', 'tanggal_mulai' => null, 'tanggal_selesai' => null, 'durasi_hari' => 0],
-            ['promo_key' => 1, 'id_promo' => 'PRM1', 'nama_promo' => 'Promo Uji', 'persen_diskon' => 10, 'kelompok_diskon' => '<=10%', 'tanggal_mulai' => '2026-02-01', 'tanggal_selesai' => '2026-02-28', 'durasi_hari' => 28],
+            ['promo_key' => 0, 'id_promo' => '-', 'nama_promo' => 'Tanpa promo', 'persen_diskon' => 0, 'tanggal_mulai' => null, 'tanggal_selesai' => null, 'durasi_hari' => null],
+            ['promo_key' => 1, 'id_promo' => 'PRM1', 'nama_promo' => 'Promo Uji', 'persen_diskon' => 10, 'tanggal_mulai' => '2026-02-10', 'tanggal_selesai' => '2026-02-10', 'durasi_hari' => 1],
         ]);
         $dw->table('dim_transaksi')->insert([
-            ['transaksi_key' => 1, 'kanal_penjualan' => 'ONLINE', 'metode_pembayaran' => 'QR'],
-            ['transaksi_key' => 2, 'kanal_penjualan' => 'OFFLINE', 'metode_pembayaran' => 'TUNAI'],
+            ['transaksi_key' => 1, 'kanal' => 'Online', 'metode_bayar' => 'QR', 'tipe_pelanggan' => 'Member'],
+            ['transaksi_key' => 2, 'kanal' => 'Offline', 'metode_bayar' => 'Tunai', 'tipe_pelanggan' => 'Guest'],
         ]);
-        $dw->table('dim_supplier')->insert([
-            ['supplier_key' => 1, 'id_supplier' => 'SUP1', 'nama_supplier' => 'Supplier Uji', 'kota' => 'Bandung'],
-        ]);
+        $dw->table('dim_supplier')->insert(['supplier_key' => 1, 'id_supplier' => 'SUP1', 'nama_supplier' => 'Supplier Uji', 'kota' => 'Bandung']);
+        $dw->table('dim_jenis_pengeluaran')->insert(['jenis_pengeluaran_key' => 1, 'kode_jenis' => 'SEWA', 'nama_jenis' => 'Sewa', 'kelompok_biaya' => 'Tetap']);
 
-        $row = fn ($id, $nota, $waktu, $produk, $pel, $promo, $trx, $qty, $kotor, $diskon, $hpp) => [
-            'id_detail_penjualan' => $id, 'id_penjualan' => $nota, 'waktu_key' => $waktu, 'produk_key' => $produk,
-            'pelanggan_key' => $pel, 'promo_key' => $promo, 'transaksi_key' => $trx, 'jumlah' => $qty,
-            'nilai_kotor' => $kotor, 'diskon_promo' => $diskon, 'diskon_poin' => 0,
-            'pendapatan_bersih' => $kotor - $diskon, 'hpp' => $hpp, 'laba_kotor' => $kotor - $diskon - $hpp,
-            'poin_didapat' => 10, 'poin_ditukar' => 0,
+        $jual = fn (int $tgl, int $produk, int $promo, int $trx, string $nota, int $qty, int $omzet, int $diskon, int $hpp) => [
+            'tanggal_key' => $tgl, 'produk_key' => $produk, 'promo_key' => $promo, 'transaksi_key' => $trx,
+            'no_nota' => $nota, 'jam' => 19, 'qty' => $qty, 'omzet' => $omzet, 'diskon_promo' => $diskon,
+            'hpp' => $hpp, 'laba_kotor' => $omzet - $hpp,
         ];
-        // Nota N1 (2 baris, member online, Januari) dan N2 (1 baris, guest offline dengan promo, Februari)
+        // Nota N1: 2 baris, online, Januari. Nota N2: 1 baris, guest offline dengan promo, Februari.
         $dw->table('fact_penjualan')->insert([
-            $row('D1', 'N1', 20260105, 1, 1, 0, 1, 3, 900000, 0, 450000),
-            $row('D2', 'N1', 20260105, 2, 1, 0, 1, 1, 300000, 0, 150000),
-            $row('D3', 'N2', 20260210, 2, 0, 1, 2, 1, 500000, 50000, 300000),
+            $jual(20260105, 1, 0, 1, 'N1', 3, 900000, 0, 450000),
+            $jual(20260105, 2, 0, 1, 'N1', 1, 300000, 0, 150000),
+            $jual(20260210, 2, 1, 2, 'N2', 1, 450000, 50000, 300000),
         ]);
         $dw->table('fact_pembelian')->insert([
-            ['waktu_key' => 20260105, 'produk_key' => 1, 'supplier_key' => 1, 'id_pembelian' => 'B1', 'id_detail_pembelian' => 'BD1', 'jumlah' => 10, 'total_biaya' => 600000],
-            ['waktu_key' => 20260110, 'produk_key' => 2, 'supplier_key' => 1, 'id_pembelian' => 'B2', 'id_detail_pembelian' => 'BD2', 'jumlah' => 2, 'total_biaya' => 400000],
+            ['tanggal_key' => 20260105, 'produk_key' => 1, 'supplier_key' => 1, 'no_pembelian' => 'B1', 'qty_beli' => 10, 'nilai_pembelian' => 600000],
+            ['tanggal_key' => 20260105, 'produk_key' => 2, 'supplier_key' => 1, 'no_pembelian' => 'B2', 'qty_beli' => 2, 'nilai_pembelian' => 400000],
         ]);
-        $dw->table('fact_pengeluaran')->insert([
-            ['waktu_key' => 20260110, 'id_pengeluaran' => 'E1', 'jenis_pengeluaran' => 'LISTRIK', 'nominal' => 100000],
-        ]);
-        $dw->table('etl_validasi')->insert([
-            'dijalankan_pada' => '2026-11-30 10:00:00', 'kode' => 'V01', 'pemeriksaan' => 'uji',
-            'nilai_oltp' => 3, 'nilai_dw' => 3, 'status' => 'PASS',
-        ]);
+        $dw->table('fact_biaya_operasional')->insert(['tanggal_key' => 20260105, 'jenis_pengeluaran_key' => 1, 'no_pengeluaran' => 'E1', 'nominal' => 100000]);
     }
 }

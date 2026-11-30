@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<transformation>
+  <info>
+    <name>06_dim_jenis_pengeluaran</name>
+    <description>Jenis biaya operasional</description>
+    <trans_version>2.0</trans_version>
+    <trans_type>Normal</trans_type>
+    <directory>/</directory>
+  </info>
+  <connection>
+    <name>OLTP_umkm_pakaian</name>
+    <server/>
+    <type>MYSQL</type>
+    <access>JNDI</access>
+    <database>UMKM_OLTP</database>
+    <port>-1</port>
+    <username/>
+    <password/>
+  </connection>
+  <connection>
+    <name>DW_umkm_dw</name>
+    <server/>
+    <type>MYSQL</type>
+    <access>JNDI</access>
+    <database>UMKM_DW</database>
+    <port>-1</port>
+    <username/>
+    <password/>
+  </connection>
+  <order>
+    <hop><from>Daftar 6 jenis biaya</from><to>Simpan ke dim_jenis_pengeluaran</to><enabled>Y</enabled></hop>
+  </order>
+  <step>
+    <name>Daftar 6 jenis biaya</name>
+    <type>DataGrid</type>
+    <description></description>
+    <distribute>Y</distribute>
+    <copies>1</copies>
+    <fields>
+      <field><name>jenis_pengeluaran_key</name><type>Integer</type><format></format><length>-1</length><precision>-1</precision><set_empty_string>N</set_empty_string></field>
+      <field><name>kode_jenis</name><type>String</type><format></format><length>-1</length><precision>-1</precision><set_empty_string>N</set_empty_string></field>
+      <field><name>nama_jenis</name><type>String</type><format></format><length>-1</length><precision>-1</precision><set_empty_string>N</set_empty_string></field>
+      <field><name>kelompok_biaya</name><type>String</type><format></format><length>-1</length><precision>-1</precision><set_empty_string>N</set_empty_string></field>
+    </fields>
+    <data>
+      <line><item>1</item><item>SEWA</item><item>Sewa ruko &amp; gudang</item><item>Tetap</item></line>
+      <line><item>2</item><item>INTERNET</item><item>Internet</item><item>Tetap</item></line>
+      <line><item>3</item><item>LISTRIK</item><item>Listrik</item><item>Variabel</item></line>
+      <line><item>4</item><item>ONGKIR</item><item>Ongkos kirim</item><item>Variabel</item></line>
+      <line><item>5</item><item>PERAWATAN</item><item>Perawatan toko</item><item>Variabel</item></line>
+      <line><item>6</item><item>LAINNYA</item><item>Lainnya</item><item>Variabel</item></line>
+    </data>
+    <GUI><xloc>120</xloc><yloc>100</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Simpan ke dim_jenis_pengeluaran</name>
+    <type>InsertUpdate</type>
+    <description></description>
+    <distribute>Y</distribute>
+    <copies>1</copies>
+    <connection>DW_umkm_dw</connection>
+    <commit>100</commit>
+    <update_bypassed>N</update_bypassed>
+    <lookup>
+      <schema/>
+      <table>dim_jenis_pengeluaran</table>
+      <key><name>kode_jenis</name><field>kode_jenis</field><condition>=</condition><name2/></key>
+      <value><name>jenis_pengeluaran_key</name><rename>jenis_pengeluaran_key</rename><update>N</update></value>
+      <value><name>kode_jenis</name><rename>kode_jenis</rename><update>Y</update></value>
+      <value><name>nama_jenis</name><rename>nama_jenis</rename><update>Y</update></value>
+      <value><name>kelompok_biaya</name><rename>kelompok_biaya</rename><update>Y</update></value>
+    </lookup>
+    <GUI><xloc>360</xloc><yloc>100</yloc><draw>Y</draw></GUI>
+  </step>
+</transformation>

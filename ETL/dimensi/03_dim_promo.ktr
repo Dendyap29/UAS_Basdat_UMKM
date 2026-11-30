@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<transformation>
+  <info>
+    <name>03_dim_promo</name>
+    <description>Promo + baris 0 Tanpa promo</description>
+    <trans_version>2.0</trans_version>
+    <trans_type>Normal</trans_type>
+    <directory>/</directory>
+  </info>
+  <connection>
+    <name>OLTP_umkm_pakaian</name>
+    <server/>
+    <type>MYSQL</type>
+    <access>JNDI</access>
+    <database>UMKM_OLTP</database>
+    <port>-1</port>
+    <username/>
+    <password/>
+  </connection>
+  <connection>
+    <name>DW_umkm_dw</name>
+    <server/>
+    <type>MYSQL</type>
+    <access>JNDI</access>
+    <database>UMKM_DW</database>
+    <port>-1</port>
+    <username/>
+    <password/>
+  </connection>
+  <order>
+    <hop><from>Ambil data promo</from><to>Beri nomor promo_key</to><enabled>Y</enabled></hop>
+    <hop><from>Beri nomor promo_key</from><to>Simpan promo ke dim_promo</to><enabled>Y</enabled></hop>
+    <hop><from>Baris 0 Tanpa promo</from><to>Simpan baris 0 ke dim_promo</to><enabled>Y</enabled></hop>
+  </order>
+  <step>
+    <name>Ambil data promo</name>
+    <type>TableInput</type>
+    <description></description>
+    <distribute>Y</distribute>
+    <copies>1</copies>
+    <connection>OLTP_umkm_pakaian</connection>
+    <sql>SELECT id_promo, nama_promo, persen_diskon,
+       DATE(tanggal_mulai) AS tanggal_mulai,
+       DATE(tanggal_selesai) AS tanggal_selesai,
+       DATEDIFF(tanggal_selesai, tanggal_mulai) + 1 AS durasi_hari
+FROM promo
+ORDER BY id_promo</sql>
+    <limit>0</limit>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <lazy_conversion_active>N</lazy_conversion_active>
+    <GUI><xloc>120</xloc><yloc>100</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Beri nomor promo_key</name>
+    <type>Sequence</type>
+    <description></description>
+    <distribute>Y</distribute>
+    <copies>1</copies>
+    <valuename>promo_key</valuename>
+    <use_database>N</use_database>
+    <use_counter>Y</use_counter>
+    <counter_name>seq_promo_key</counter_name>
+    <start_at>1</start_at>
+    <increment_by>1</increment_by>
+    <max_value>999999999</max_value>
+    <GUI><xloc>360</xloc><yloc>100</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Simpan promo ke dim_promo</name>
+    <type>InsertUpdate</type>
+    <description></description>
+    <distribute>Y</distribute>
+    <copies>1</copies>
+    <connection>DW_umkm_dw</connection>
+    <commit>100</commit>
+    <update_bypassed>N</update_bypassed>
+    <lookup>
+      <schema/>
+      <table>dim_promo</table>
+      <key><name>id_promo</name><field>id_promo</field><condition>=</condition><name2/></key>
+      <value><name>promo_key</name><rename>promo_key</rename><update>N</update></value>
+      <value><name>id_promo</name><rename>id_promo</rename><update>Y</update></value>
+      <value><name>nama_promo</name><rename>nama_promo</rename><update>Y</update></value>
+      <value><name>persen_diskon</name><rename>persen_diskon</rename><update>Y</update></value>
+      <value><name>tanggal_mulai</name><rename>tanggal_mulai</rename><update>Y</update></value>
+      <value><name>tanggal_selesai</name><rename>tanggal_selesai</rename><update>Y</update></value>
+      <value><name>durasi_hari</name><rename>durasi_hari</rename><update>Y</update></value>
+    </lookup>
+    <GUI><xloc>600</xloc><yloc>100</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Baris 0 Tanpa promo</name>
+    <type>DataGrid</type>
+    <description></description>
+    <distribute>Y</distribute>
+    <copies>1</copies>
+    <fields>
+      <field><name>promo_key</name><type>Integer</type><format></format><length>-1</length><precision>-1</precision><set_empty_string>N</set_empty_string></field>
+      <field><name>id_promo</name><type>String</type><format></format><length>-1</length><precision>-1</precision><set_empty_string>N</set_empty_string></field>
+      <field><name>nama_promo</name><type>String</type><format></format><length>-1</length><precision>-1</precision><set_empty_string>N</set_empty_string></field>
+      <field><name>persen_diskon</name><type>Integer</type><format></format><length>-1</length><precision>-1</precision><set_empty_string>N</set_empty_string></field>
+      <field><name>tanggal_mulai</name><type>Date</type><format>yyyy-MM-dd</format><length>-1</length><precision>-1</precision><set_empty_string>N</set_empty_string></field>
+      <field><name>tanggal_selesai</name><type>Date</type><format>yyyy-MM-dd</format><length>-1</length><precision>-1</precision><set_empty_string>N</set_empty_string></field>
+      <field><name>durasi_hari</name><type>Integer</type><format></format><length>-1</length><precision>-1</precision><set_empty_string>N</set_empty_string></field>
+    </fields>
+    <data>
+      <line><item>0</item><item>-</item><item>Tanpa promo</item><item>0</item><item></item><item></item><item></item></line>
+    </data>
+    <GUI><xloc>120</xloc><yloc>330</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Simpan baris 0 ke dim_promo</name>
+    <type>InsertUpdate</type>
+    <description></description>
+    <distribute>Y</distribute>
+    <copies>1</copies>
+    <connection>DW_umkm_dw</connection>
+    <commit>100</commit>
+    <update_bypassed>N</update_bypassed>
+    <lookup>
+      <schema/>
+      <table>dim_promo</table>
+      <key><name>id_promo</name><field>id_promo</field><condition>=</condition><name2/></key>
+      <value><name>promo_key</name><rename>promo_key</rename><update>N</update></value>
+      <value><name>id_promo</name><rename>id_promo</rename><update>Y</update></value>
+      <value><name>nama_promo</name><rename>nama_promo</rename><update>Y</update></value>
+      <value><name>persen_diskon</name><rename>persen_diskon</rename><update>Y</update></value>
+      <value><name>tanggal_mulai</name><rename>tanggal_mulai</rename><update>Y</update></value>
+      <value><name>tanggal_selesai</name><rename>tanggal_selesai</rename><update>Y</update></value>
+      <value><name>durasi_hari</name><rename>durasi_hari</rename><update>Y</update></value>
+    </lookup>
+    <GUI><xloc>600</xloc><yloc>330</yloc><draw>Y</draw></GUI>
+  </step>
+</transformation>

@@ -336,6 +336,6 @@ erDiagram
 
 ## 2. Database Data Warehouse (`umkm_dw`)
 
-Desain DW direvisi menjadi 3 fakta dan 6 dimensi (25 Nov 2026). ERD/star schema, kolom, kunci,
-dan alasan setiap tabel ada di [STAR_SCHEMA.md](STAR_SCHEMA.md) dan
-[DATA_WAREHOUSE_DESIGN.md](DATA_WAREHOUSE_DESIGN.md). DDL lengkap: `database/dw/umkm_dw_schema.sql`.
+Star schema berisi 3 fakta dan 6 dimensi. Kolom dan alasan setiap tabel ada di
+[KONSEP_STAR_SCHEMA_DW.md](KONSEP_STAR_SCHEMA_DW.md), diagram di [../star_schema/](../star_schema/README.md).
+DDL lengkap: `database/dw/umkm_dw_schema.sql`.

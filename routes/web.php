@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CashierController;
@@ -15,7 +14,6 @@ use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PromoController;
 use App\Http\Controllers\PurchaseController;
-use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalesController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\SupplierController;
@@ -206,7 +204,7 @@ Route::middleware(['auth', 'role:ADMIN'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
-        Route::get('/', [AdminDashboardController::class, 'index'])
+        Route::get('/', [AnalyticsController::class, 'index'])
             ->name('dashboard');
 
         // Accounts
@@ -315,9 +313,4 @@ Route::middleware(['auth', 'role:ADMIN'])
         Route::put('/pengeluaran/{id}', [ExpenseController::class, 'update'])
             ->name('expenses.update');
 
-        // Reports (OLTP) & Analytics (Data Warehouse)
-        Route::get('/laporan', [ReportController::class, 'index'])
-            ->name('reports.index');
-        Route::get('/analitik', [AnalyticsController::class, 'index'])
-            ->name('analitik');
     });

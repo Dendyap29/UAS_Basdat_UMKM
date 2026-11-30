@@ -8,7 +8,7 @@ OLTP diaudit ulang pada revisi 25 Nov 2026 dan **tidak diubah**:
 - 14 tabel sudah memisahkan master dan transaksi.
 - Setiap relasi punya foreign key.
 - Status transaksi jelas.
-- Data lolos 24/24 pemeriksaan kualitas ([VALIDATION_REPORT.md](VALIDATION_REPORT.md) bagian 1).
+- Data lolos 32/32 pemeriksaan kualitas (`database/audit_oltp.sql`).
 
 Mengubah skema mendekati presentasi akan memaksa perubahan di aplikasi, seeder, ETL, dan tes tanpa menambah kemampuan analisis.
 
@@ -38,7 +38,7 @@ Mengubah skema mendekati presentasi akan memaksa perubahan di aplikasi, seeder, 
 | Hal | Dampak ke DW |
 | :--- | :--- |
 | `penjualan.id_akun` berarti customer (ONLINE) atau kasir (OFFLINE) | ETL menurunkan pelanggan dari kanal: ONLINE → id_akun, OFFLINE → `penjualan_member` |
-| `pengeluaran` juga memuat `PEMBELIAN_PRODUK` | Tidak dimuat ke `fact_pengeluaran` agar tidak dobel dengan `fact_pembelian` |
+| `pengeluaran` juga memuat `PEMBELIAN_PRODUK` | Tidak dimuat ke `fact_biaya_operasional` agar tidak dobel dengan `fact_pembelian` |
 | HPP tidak disimpan di OLTP | ETL menghitung rata-rata tertimbang harga beli DITERIMA per varian |
 
 ## 5. Data simulasi

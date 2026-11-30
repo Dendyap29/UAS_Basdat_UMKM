@@ -1,6 +1,6 @@
 # Konsep Star Schema DW FORMA: 3 Fakta + 6 Dimensi
 
-Status: **final, sudah diuji dengan prototipe (bagian 8) dan diaudit sebelum implementasi (bagian 9); belum diimplementasi di Pentaho/Mondrian** · 30 Nov 2026
+Status: **final, sudah diuji dengan prototipe (bagian 8) dan diaudit sebelum implementasi (bagian 9); sudah diimplementasi di Pentaho (`ETL/`) dan Mondrian (`OLAP/`)** · 30 Nov 2026
 Menggantikan seluruh desain DW sebelumnya.
 Dasar: rancangan dashboard (KPI 6 + V1–V11) dan [KEPUTUSAN_DEFINISI_DATA_DW.md](KEPUTUSAN_DEFINISI_DATA_DW.md) (OLTP sudah diperbaiki, commit `acd64f5`).
 
@@ -61,6 +61,7 @@ Contoh alur satu baris `pengeluaran` (PNG0012, 3 Jan 2026, SEWA, Rp4.500.000):
 
 | Kolom | Jenis | Isi | Dipakai oleh |
 |---|---|---|---|
+| `penjualan_key` | PK | nomor urut baris fakta (surrogate key) | – |
 | `tanggal_key` | FK dim_waktu | tanggal transaksi | semua visual waktu, V9 (hari) |
 | `produk_key` | FK dim_produk | varian yang terjual | V4, V5, V6, V10 |
 | `promo_key` | FK dim_promo | promo baris itu; 0 = Tanpa promo | V10 |
@@ -78,12 +79,12 @@ Diskon poin dialokasikan proporsional ke tiap baris nota; sisa pembulatan dileta
 **Tidak disimpan** karena tidak aditif: margin %, harga satuan, persen diskon, dan jumlah transaksi. Semuanya dihitung saat query (margin = Σ laba_kotor ÷ Σ omzet; transaksi = `COUNT(DISTINCT no_nota)`).
 
 ### Kolom F2 `fact_pembelian`
-`tanggal_key` (FK, tanggal diterima), `produk_key` (FK), `supplier_key` (FK), `no_pembelian`, `qty_beli`, `nilai_pembelian` (= `jumlah × harga_satuan`). DIPESAN dan BATAL tidak masuk.
+`pembelian_key` (PK), `tanggal_key` (FK, tanggal diterima), `produk_key` (FK), `supplier_key` (FK), `no_pembelian`, `qty_beli`, `nilai_pembelian` (= `jumlah × harga_satuan`). DIPESAN dan BATAL tidak masuk.
 
 `produk_key` dan `qty_beli` dipakai V5 (sell-through = unit terjual ÷ unit dibeli per produk, drill-across F1 + F2 lewat dim_produk). `nilai_pembelian` dan `supplier_key` dipakai V2 dan V11a.
 
 ### Kolom F3 `fact_biaya_operasional`
-`tanggal_key` (FK), `jenis_pengeluaran_key` (FK), `no_pengeluaran`, `nominal`. Jenis `PEMBELIAN_PRODUK` tidak masuk, karena itu catatan yang sama dengan F2; kalau ikut, pembelian terhitung dua kali di uang keluar.
+`biaya_key` (PK), `tanggal_key` (FK), `jenis_pengeluaran_key` (FK), `no_pengeluaran`, `nominal`. Jenis `PEMBELIAN_PRODUK` tidak masuk, karena itu catatan yang sama dengan F2; kalau ikut, pembelian terhitung dua kali di uang keluar.
 
 ---
 
@@ -300,7 +301,7 @@ Keenam dimensi dan ketiga fakta dibangun dengan SQL langsung dari OLTP ke databa
 * setiap nota tepat 1 transaksi_key, 1 tanggal, 1 jam; 0 baris promo di luar periodenya
 * identitas laba op − kas = pembelian − HPP: Rp387.548.180 = Rp387.548.180
 
-**Semua KPI dan visual berhasil dihitung:** omzet Rp2.320.730.840 · laba kotor Rp926.439.820 (39,9%) · laba operasional Rp824.877.897 · 3.423 transaksi · AOV Rp677.982 · 10.227 unit. Contoh hasil visual: kategori teratas Jaket (V4); jam tersibuk Sabtu 19.00 (V9); uplift promo −35% sampai +47% (V10); supplier terbesar Urban Garment Wholesale (V11a); biaya tetap Rp4.950.000 per bulan, biaya terbesar sewa Rp54 juta, lalu ongkir Rp25,5 juta (V11b).
+**Semua KPI dan visual berhasil dihitung:** omzet Rp2.320.730.840 · laba kotor Rp926.439.820 (39,9%) · laba operasional Rp824.877.897 · 3.423 transaksi · AOV Rp677.982 · 10.227 unit. Contoh hasil visual: kategori teratas Jaket (V4); jam tersibuk Sabtu 19.00 (V9); uplift promo −35% sampai +35% (rumus C18) (V10); supplier terbesar Urban Garment Wholesale (V11a); biaya tetap Rp4.950.000 per bulan, biaya terbesar sewa Rp54 juta, lalu ongkir Rp25,5 juta (V11b).
 
 **Bukti C1:** join langsung fakta penjualan dengan biaya per tanggal menghasilkan omzet Rp427 juta (salah). Diringkas per bulan dulu, hasilnya benar.
 
@@ -338,6 +339,16 @@ Pengecekan menyeluruh sebelum eksekusi: konsep, data OLTP, dokumen, dan berkas l
 
 ## 10. Langkah berikutnya
 
-1. Gambar diagram star schema untuk laporan.
-2. Implementasi: DDL DW (dimensi dulu, baru fakta) → ETL Pentaho → cube Mondrian (3 cube + virtual cube keuangan) → dashboard → dump OLTP dan DW bersamaan.
-3. Perbarui angka di laporan dan dokumen lain.
+Urutan implementasi (setiap langkah diuji sebelum lanjut):
+
+1. **Star schema (DDL):** diagram sudah dibuat di folder [`star_schema/`](../star_schema/README.md) (draw.io 4 halaman + PNG/SVG). 6 dimensi + 3 fakta, collation `utf8mb4_unicode_ci`. Bukti: **gambar diagram star schema** (constellation + per fakta) untuk laporan.
+2. **ETL Pentaho:** reset → 6 dimensi → 3 fakta → validasi, dalam satu job. Nama langkah di setiap transformasi dibuat jelas supaya tangkapan layar Spoon mudah dijelaskan. Bukti: **tangkapan layar setiap transformasi + preview hasil + Step Metrics job**.
+3. **OLAP Mondrian:** cube Penjualan, Pembelian, Biaya + virtual cube Keuangan; MDX roll-up, drill-down, slice, dice, pivot, drill-across. Bukti: **tangkapan layar cube di Schema Workbench + hasil MDX = SQL**.
+4. **Dashboard:** KPI 6 + V1–V11; menu Laporan dihapus. Bukti: **tangkapan layar dashboard dan konfigurasi koneksi Laravel ke DW** (`config/database.php` koneksi `dw` + `.env`).
+5. **Pengujian:**
+   * **Pengujian query DW:** angka dashboard = SQL = MDX untuk setiap KPI/visual.
+   * **Uji pembaruan data:** tambah 1 transaksi baru di aplikasi → jalankan ETL → KPI bertambah tepat sebesar transaksi itu, tanpa duplikasi (ada di laporan kating kelompok 6).
+   * **Blackbox per role** (customer, kasir, admin), termasuk filter dashboard. Dilengkapi tes otomatis.
+6. **Penutup:** dump OLTP + DW bersamaan, dokumen lama ditulis ulang, angka di laporan diperbarui, tautan lampiran (repo GitHub dan dump).
+
+Bagian laporan di luar implementasi DW yang juga ada di laporan kating (dikerjakan pemilik bab masing-masing): kebutuhan fungsional dan non-fungsional, use case diagram, ERD/PDM dan relasi antar entitas, flowchart proses bisnis, screenshot halaman aplikasi, hasil dan pembahasan, kesimpulan dan saran (contoh saran: ETL incremental, menampilkan tingkat pembatalan pesanan), daftar pustaka.

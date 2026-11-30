@@ -1,10 +1,31 @@
-# Setup dan Menjalankan FORMA (OLTP → ETL → DW → OLAP → Dashboard)
+# Menjalankan FORMA: OLTP → ETL → DW → OLAP → Dashboard
 
-Lingkungan yang sudah diuji: Windows 11, **Laragon** (MySQL 8.0.30, port 3306, user `root` tanpa password), PHP 8.2 (Laravel 12 butuh PHP ≥ 8.2; PHP bawaan Laragon 8.1 tidak cukup), Composer, Java 21, Pentaho Data Integration 9.4 di `C:\pentaho\data-integration`, Schema Workbench di `C:\schema-workbench`.
+Diuji pada Windows 11, Laragon (MySQL 8.0.30, `root` tanpa password), PHP 8.2, Java 21,
+Pentaho Data Integration 9.4, Schema Workbench.
 
-> Hanya satu server MySQL boleh memakai port 3306. Jika XAMPP MySQL menyala, matikan dulu sebelum *Start All* di Laragon.
+## Demo sehari-hari
 
-## 1. Sekali saja: siapkan proyek
+1. Laragon: **Start All**.
+2. Jalankan aplikasi:
+
+```powershell
+php artisan serve
+```
+
+3. Buka `http://127.0.0.1:8000/login`, masuk sebagai admin (akun ada di README).
+4. ETL: [../ETL/PANDUAN.md](../ETL/PANDUAN.md). OLAP: [../OLAP/PANDUAN.md](../OLAP/PANDUAN.md).
+   Dashboard: [DASHBOARD.md](DASHBOARD.md).
+
+## Alur demo
+
+1. Aplikasi: buat satu transaksi di kasir.
+2. Spoon: jalankan `ETL/job_etl_umkm_dw.kjb`.
+3. Dashboard: muat ulang; omzet bertambah sebesar transaksi tadi, transaksi bertambah 1.
+4. Schema Workbench: jalankan query di `OLAP/query_olap.mdx`.
+
+Pesanan online baru masuk DW setelah berstatus SELESAI.
+
+## Pemasangan pertama
 
 ```powershell
 composer install
@@ -18,92 +39,40 @@ copy .env.example .env
 php artisan key:generate
 ```
 
-Pastikan `.env` berisi `DB_DATABASE=umkm_pakaian` dan `DB_DW_DATABASE=umkm_dw`.
+Buat database `umkm_pakaian` dan `umkm_dw` (collation `utf8mb4_unicode_ci`), lalu pilih salah satu:
 
-## 2. Database
-
-Buat kedua database (via HeidiSQL Laragon atau perintah ini):
-
-```powershell
-mysql -uroot -e "CREATE DATABASE IF NOT EXISTS umkm_pakaian; CREATE DATABASE IF NOT EXISTS umkm_dw CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-```
-
-OLTP (tabel + data simulasi 12 bulan, deterministik):
+* **Impor dump:** `database/dump/umkm_pakaian_oltp.sql` ke `umkm_pakaian`,
+  `database/dump/umkm_dw.sql` ke `umkm_dw`.
+* **Buat dari awal:**
 
 ```powershell
 php artisan migrate:fresh --seed
 ```
 
-Struktur DW (6 dimensi + 3 fakta + `etl_validasi`):
-
 ```powershell
 php artisan migrate:fresh --database=dw --path=database/migrations/dw
 ```
 
-Cek kualitas data OLTP (24 pemeriksaan harus PASS):
+Lalu jalankan job ETL.
 
-```powershell
-Get-Content database\audit_oltp.sql | mysql -uroot umkm_pakaian
-```
+Untuk ETL di komputer lain, tambahkan isi `ETL/koneksi/jdbc.properties.contoh` ke
+`data-integration\simple-jndi\jdbc.properties`.
 
-**Alternatif cepat tanpa seeder:** impor `database/dump/umkm_pakaian_oltp.sql` ke `umkm_pakaian` dan `database/dump/umkm_dw.sql` ke `umkm_dw`. Dump DW sudah berisi hasil ETL, tetapi tidak berisi tabel `migrations` Laravel.
+## Pemeriksaan
 
-## 3. ETL Pentaho
+| Pemeriksaan | Cara | Hasil |
+|---|---|---|
+| Kualitas data OLTP | `database/audit_oltp.sql` di HeidiSQL | 32 PASS |
+| ETL | `ETL/sql/10_validasi_etl.sql` | 16 LULUS |
+| OLAP | `OLAP/query_pembanding.sql` | sama dengan hasil MDX |
+| Aplikasi | `php artisan test` | semua lulus |
 
-**Lewat Spoon (untuk demo):** jalankan `C:\pentaho\data-integration\Spoon.bat` → *File → Open* → `database\dw\pentaho\job_etl_umkm_dw.kjb` → *Run*. Job selesai ±2 detik.
+Hasil pengujian dan tangkapan layar: [pengujian/HASIL_PENGUJIAN.md](pengujian/HASIL_PENGUJIAN.md).
 
-**Lewat Kitchen (headless):**
+## Masalah umum
 
-```powershell
-$proj = (Get-Location).Path; Push-Location C:\pentaho\data-integration; $env:SPOON_CONSOLE = "1"; .\Spoon.bat -main org.pentaho.di.kitchen.Kitchen -initialDir "$proj\database\dw\pentaho\" "/file:$proj\database\dw\pentaho\job_etl_umkm_dw.kjb" /level:Basic; Pop-Location
-```
-
-Jalankan dari folder proyek.
-
-Cek hasil validasi (semua harus PASS):
-
-```powershell
-mysql -uroot umkm_dw -e "SELECT kode, pemeriksaan, status FROM etl_validasi"
-```
-
-## 4. OLAP (Mondrian)
-
-Jalankan semua query MDX dan perbandingan MDX vs SQL:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File database\dw\mondrian\run_mdx.ps1
-```
-
-Untuk demo GUI, buka skema di Schema Workbench; langkahnya ada di [OLAP_MDX_DOCUMENTATION.md](OLAP_MDX_DOCUMENTATION.md) bagian 4.
-
-## 5. Aplikasi dan dashboard
-
-```powershell
-php artisan serve
-```
-
-Buka `http://127.0.0.1:8000/login`, masuk sebagai `admin` / `admin123`, lalu menu **Analitik DW** (`/admin/analitik`).
-
-## 6. Tes otomatis
-
-```powershell
-php artisan test
-```
-
-## 7. Urutan jika data OLTP berubah
-
-1. Ubah atau seed ulang OLTP.
-2. Jalankan job Pentaho (full load, otomatis memvalidasi).
-3. Refresh dashboard.
-
-DW tidak perlu dimigrasi ulang kecuali struktur tabelnya berubah.
-
-## 8. Masalah umum
-
-| Gejala | Penyebab | Solusi |
-| :--- | :--- | :--- |
-| Dashboard: "Data Warehouse belum siap" | DW belum dimigrasi atau job belum dijalankan | Langkah 2 (migrasi DW) lalu langkah 3 |
-| Job gagal di `10_validasi_etl` | Ada pemeriksaan FAIL | Lihat `etl_validasi`; perbaiki aturan transformasi, jangan ubah angkanya |
-| Kitchen.bat error path | Path relatif di Kitchen.bat | Pakai perintah `Spoon.bat -main ...Kitchen` di atas |
-| `Communications link failure` di Pentaho | MySQL belum jalan / port bentrok | *Start All* di Laragon; pastikan hanya satu MySQL di 3306 |
-| Spoon lambat dibuka | JVM pertama kali | Buka Spoon 5 menit sebelum presentasi |
+| Gejala | Tindakan |
+|---|---|
+| Dashboard: "Data Warehouse belum siap" | jalankan job ETL |
+| `Communications link failure` | Start All di Laragon; hanya satu MySQL di port 3306 |
+| ETL berhenti di Validasi | Preview langkah pertama `10_validasi_etl`, lalu jalankan ulang |

@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Schema name="FORMA_UMKM">
+
+  <Dimension name="Waktu" type="TimeDimension">
+    <Hierarchy hasAll="true" allMemberName="Semua Waktu" primaryKey="tanggal_key">
+      <Table name="dim_waktu"/>
+      <Level name="Tahun" column="tahun" type="Integer" uniqueMembers="true" levelType="TimeYears"/>
+      <Level name="Kuartal" column="kuartal" type="Integer" uniqueMembers="false" levelType="TimeQuarters"/>
+      <Level name="Bulan" column="bulan" nameColumn="nama_bulan" ordinalColumn="bulan" type="Integer" uniqueMembers="false" levelType="TimeMonths"/>
+      <Level name="Tanggal" column="tanggal" type="String" uniqueMembers="false" levelType="TimeDays"/>
+    </Hierarchy>
+  </Dimension>
+
+  <Dimension name="Hari">
+    <Hierarchy hasAll="true" allMemberName="Semua Hari" primaryKey="tanggal_key">
+      <Table name="dim_waktu"/>
+      <Level name="Nama Hari" column="hari_ke" nameColumn="nama_hari" ordinalColumn="hari_ke" type="Integer" uniqueMembers="true"/>
+    </Hierarchy>
+  </Dimension>
+
+  <Dimension name="Produk">
+    <Hierarchy hasAll="true" allMemberName="Semua Produk" primaryKey="produk_key">
+      <Table name="dim_produk"/>
+      <Level name="Kategori" column="kategori" uniqueMembers="true"/>
+      <Level name="Nama Produk" column="id_produk" nameColumn="nama_produk" uniqueMembers="true"/>
+      <Level name="Varian" column="id_varian" uniqueMembers="true"/>
+    </Hierarchy>
+  </Dimension>
+
+  <Dimension name="Ukuran">
+    <Hierarchy hasAll="true" allMemberName="Semua Ukuran" primaryKey="produk_key">
+      <Table name="dim_produk"/>
+      <Level name="Ukuran" column="ukuran" uniqueMembers="true"/>
+    </Hierarchy>
+  </Dimension>
+
+  <Dimension name="Warna">
+    <Hierarchy hasAll="true" allMemberName="Semua Warna" primaryKey="produk_key">
+      <Table name="dim_produk"/>
+      <Level name="Warna" column="warna" uniqueMembers="true"/>
+    </Hierarchy>
+  </Dimension>
+
+  <Cube name="Penjualan">
+    <Table name="fact_penjualan"/>
+    <DimensionUsage name="Waktu" source="Waktu" foreignKey="tanggal_key"/>
+    <DimensionUsage name="Hari" source="Hari" foreignKey="tanggal_key"/>
+    <DimensionUsage name="Produk" source="Produk" foreignKey="produk_key"/>
+    <DimensionUsage name="Ukuran" source="Ukuran" foreignKey="produk_key"/>
+    <DimensionUsage name="Warna" source="Warna" foreignKey="produk_key"/>
+
+    <Dimension name="Promo" foreignKey="promo_key">
+      <Hierarchy hasAll="true" allMemberName="Semua Promo" primaryKey="promo_key">
+        <Table name="dim_promo"/>
+        <Level name="Nama Promo" column="promo_key" nameColumn="nama_promo" ordinalColumn="promo_key" type="Integer" uniqueMembers="true"/>
+      </Hierarchy>
+    </Dimension>
+
+    <Dimension name="Transaksi" foreignKey="transaksi_key">
+      <Hierarchy hasAll="true" allMemberName="Semua Kanal" primaryKey="transaksi_key">
+        <Table name="dim_transaksi"/>
+        <Level name="Kanal" column="kanal" uniqueMembers="true"/>
+        <Level name="Metode Bayar" column="metode_bayar" uniqueMembers="false"/>
+      </Hierarchy>
+    </Dimension>
+
+    <Dimension name="Pelanggan" foreignKey="transaksi_key">
+      <Hierarchy hasAll="true" allMemberName="Semua Pelanggan" primaryKey="transaksi_key">
+        <Table name="dim_transaksi"/>
+        <Level name="Tipe Pelanggan" column="tipe_pelanggan" uniqueMembers="true"/>
+      </Hierarchy>
+    </Dimension>
+
+    <Dimension name="Jam">
+      <Hierarchy hasAll="true" allMemberName="Semua Jam">
+        <Level name="Jam" column="jam" type="Integer" uniqueMembers="true"/>
+      </Hierarchy>
+    </Dimension>
+
+    <Measure name="Omzet" column="omzet" aggregator="sum" formatString="#,##0"/>
+    <Measure name="HPP" column="hpp" aggregator="sum" formatString="#,##0"/>
+    <Measure name="Laba Kotor" column="laba_kotor" aggregator="sum" formatString="#,##0"/>
+    <Measure name="Diskon Promo" column="diskon_promo" aggregator="sum" formatString="#,##0"/>
+    <Measure name="Unit Terjual" column="qty" aggregator="sum" formatString="#,##0"/>
+    <Measure name="Jumlah Transaksi" column="no_nota" aggregator="distinct-count" formatString="#,##0"/>
+    <CalculatedMember name="Margin Kotor" dimension="Measures" formatString="0.0%">
+      <Formula>[Measures].[Laba Kotor] / [Measures].[Omzet]</Formula>
+    </CalculatedMember>
+    <CalculatedMember name="Rata-rata per Transaksi" dimension="Measures" formatString="#,##0">
+      <Formula>[Measures].[Omzet] / [Measures].[Jumlah Transaksi]</Formula>
+    </CalculatedMember>
+  </Cube>
+
+  <Cube name="Pembelian">
+    <Table name="fact_pembelian"/>
+    <DimensionUsage name="Waktu" source="Waktu" foreignKey="tanggal_key"/>
+    <DimensionUsage name="Produk" source="Produk" foreignKey="produk_key"/>
+
+    <Dimension name="Supplier" foreignKey="supplier_key">
+      <Hierarchy hasAll="true" allMemberName="Semua Supplier" primaryKey="supplier_key">
+        <Table name="dim_supplier"/>
+        <Level name="Kota" column="kota" uniqueMembers="true"/>
+        <Level name="Nama Supplier" column="id_supplier" nameColumn="nama_supplier" uniqueMembers="true"/>
+      </Hierarchy>
+    </Dimension>
+
+    <Measure name="Nilai Pembelian" column="nilai_pembelian" aggregator="sum" formatString="#,##0"/>
+    <Measure name="Unit Dibeli" column="qty_beli" aggregator="sum" formatString="#,##0"/>
+  </Cube>
+
+  <Cube name="Biaya">
+    <Table name="fact_biaya_operasional"/>
+    <DimensionUsage name="Waktu" source="Waktu" foreignKey="tanggal_key"/>
+
+    <Dimension name="Jenis Biaya" foreignKey="jenis_pengeluaran_key">
+      <Hierarchy hasAll="true" allMemberName="Semua Biaya" primaryKey="jenis_pengeluaran_key">
+        <Table name="dim_jenis_pengeluaran"/>
+        <Level name="Kelompok" column="kelompok_biaya" uniqueMembers="true"/>
+        <Level name="Jenis" column="jenis_pengeluaran_key" nameColumn="nama_jenis" ordinalColumn="jenis_pengeluaran_key" type="Integer" uniqueMembers="true"/>
+      </Hierarchy>
+    </Dimension>
+
+    <Measure name="Biaya Operasional" column="nominal" aggregator="sum" formatString="#,##0"/>
+  </Cube>
+
+  <VirtualCube name="Keuangan">
+    <VirtualCubeDimension name="Waktu"/>
+    <VirtualCubeDimension name="Produk"/>
+    <VirtualCubeMeasure cubeName="Penjualan" name="[Measures].[Omzet]"/>
+    <VirtualCubeMeasure cubeName="Penjualan" name="[Measures].[Laba Kotor]"/>
+    <VirtualCubeMeasure cubeName="Penjualan" name="[Measures].[Unit Terjual]"/>
+    <VirtualCubeMeasure cubeName="Pembelian" name="[Measures].[Nilai Pembelian]"/>
+    <VirtualCubeMeasure cubeName="Pembelian" name="[Measures].[Unit Dibeli]"/>
+    <VirtualCubeMeasure cubeName="Biaya" name="[Measures].[Biaya Operasional]"/>
+    <CalculatedMember name="Laba Operasional" dimension="Measures" formatString="#,##0">
+      <Formula>[Measures].[Laba Kotor] - [Measures].[Biaya Operasional]</Formula>
+    </CalculatedMember>
+    <CalculatedMember name="Arus Kas" dimension="Measures" formatString="#,##0">
+      <Formula>[Measures].[Omzet] - [Measures].[Nilai Pembelian] - [Measures].[Biaya Operasional]</Formula>
+    </CalculatedMember>
+  </VirtualCube>
+
+</Schema>

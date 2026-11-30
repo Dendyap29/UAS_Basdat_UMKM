@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<transformation>
+  <info>
+    <name>02_dim_produk</name>
+    <description>Produk per varian, kategori digabung</description>
+    <trans_version>2.0</trans_version>
+    <trans_type>Normal</trans_type>
+    <directory>/</directory>
+  </info>
+  <connection>
+    <name>OLTP_umkm_pakaian</name>
+    <server/>
+    <type>MYSQL</type>
+    <access>JNDI</access>
+    <database>UMKM_OLTP</database>
+    <port>-1</port>
+    <username/>
+    <password/>
+  </connection>
+  <connection>
+    <name>DW_umkm_dw</name>
+    <server/>
+    <type>MYSQL</type>
+    <access>JNDI</access>
+    <database>UMKM_DW</database>
+    <port>-1</port>
+    <username/>
+    <password/>
+  </connection>
+  <order>
+    <hop><from>Gabung varian produk kategori</from><to>Beri nomor produk_key</to><enabled>Y</enabled></hop>
+    <hop><from>Beri nomor produk_key</from><to>Simpan ke dim_produk</to><enabled>Y</enabled></hop>
+  </order>
+  <step>
+    <name>Gabung varian produk kategori</name>
+    <type>TableInput</type>
+    <description></description>
+    <distribute>Y</distribute>
+    <copies>1</copies>
+    <connection>OLTP_umkm_pakaian</connection>
+    <sql>-- 3 tabel OLTP digabung jadi 1 dimensi datar: kategori &gt; produk &gt; varian
+SELECT v.id_varian, p.id_produk, k.nama_kategori AS kategori, p.nama_produk, v.ukuran, v.warna
+FROM varian_produk v
+JOIN produk p ON p.id_produk = v.id_produk
+JOIN kategori_produk k ON k.id_kategori = p.id_kategori
+ORDER BY v.id_varian</sql>
+    <limit>0</limit>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <lazy_conversion_active>N</lazy_conversion_active>
+    <GUI><xloc>120</xloc><yloc>100</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Beri nomor produk_key</name>
+    <type>Sequence</type>
+    <description></description>
+    <distribute>Y</distribute>
+    <copies>1</copies>
+    <valuename>produk_key</valuename>
+    <use_database>N</use_database>
+    <use_counter>Y</use_counter>
+    <counter_name>seq_produk_key</counter_name>
+    <start_at>1</start_at>
+    <increment_by>1</increment_by>
+    <max_value>999999999</max_value>
+    <GUI><xloc>360</xloc><yloc>100</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Simpan ke dim_produk</name>
+    <type>InsertUpdate</type>
+    <description></description>
+    <distribute>Y</distribute>
+    <copies>1</copies>
+    <connection>DW_umkm_dw</connection>
+    <commit>100</commit>
+    <update_bypassed>N</update_bypassed>
+    <lookup>
+      <schema/>
+      <table>dim_produk</table>
+      <key><name>id_varian</name><field>id_varian</field><condition>=</condition><name2/></key>
+      <value><name>produk_key</name><rename>produk_key</rename><update>N</update></value>
+      <value><name>id_varian</name><rename>id_varian</rename><update>Y</update></value>
+      <value><name>id_produk</name><rename>id_produk</rename><update>Y</update></value>
+      <value><name>kategori</name><rename>kategori</rename><update>Y</update></value>
+      <value><name>nama_produk</name><rename>nama_produk</rename><update>Y</update></value>
+      <value><name>ukuran</name><rename>ukuran</rename><update>Y</update></value>
+      <value><name>warna</name><rename>warna</rename><update>Y</update></value>
+    </lookup>
+    <GUI><xloc>600</xloc><yloc>100</yloc><draw>Y</draw></GUI>
+  </step>
+</transformation>
