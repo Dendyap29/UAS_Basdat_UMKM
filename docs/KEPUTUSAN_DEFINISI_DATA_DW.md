@@ -32,7 +32,7 @@ omzet        = omzet_kotor − diskon_promo − diskon_poin   = Σ nominal_bayar
 
 * **Poin yang ditukar dianggap potongan harga** (pengurang pendapatan), bukan beban. Pelanggan memang membayar lebih sedikit, jadi omzet = uang yang masuk. Ini sesuai permintaan "dihitung sesuai yang masuk".
 * Sudah dicek: Σ(harga_satuan × jumlah) − diskon_poin = Σ nominal_bayar untuk **seluruh 3.363 nota (0 selisih)**.
-* Fakta menyimpan **ketiga komponen** (omzet_kotor, diskon_promo, diskon_poin) agar V10 bisa menghitung biaya promo dan identitas di atas bisa divalidasi.
+* Di DW, fakta hanya menyimpan `omzet` (sudah bersih) dan `diskon_promo` (untuk biaya promo V10). Omzet kotor dan diskon poin tidak disimpan karena tidak dipakai visual; potongan poin tetap dikurangkan oleh ETL. Lihat [KONSEP_STAR_SCHEMA_DW.md](KONSEP_STAR_SCHEMA_DW.md).
 * Alokasi poin ke baris: proporsional terhadap subtotal baris; sisa pembulatan diletakkan di baris terakhir nota, sehingga jumlahnya per nota tetap persis sama.
 * **Penyederhanaan yang diakui:** IFRS 15 sebenarnya meminta sebagian harga jual ditangguhkan saat poin *diberikan*, lalu diakui saat poin ditukar. Itu tidak diterapkan karena terlalu rumit untuk UMKM dan SAK EMKM tidak mewajibkannya. Catatan untuk dosen: poin yang sudah diberikan 186.672 (≈Rp93,3 juta jika semua ditukar, 1 poin = Rp500), sedangkan yang baru ditukar 9.913 poin (Rp4.956.500).
 
@@ -78,7 +78,7 @@ Pembelian dan biaya operasional tidak punya kanal. Saat filter kanal aktif:
 ### D8. Member vs guest
 * Online: selalu **member** (pelanggan login dengan akun CUSTOMER), 1.461 trx valid.
 * Offline: **member** jika ada baris di `penjualan_member` (kasir memasukkan pelanggan), 1.260 trx; sisanya **guest**, 642 trx.
-* Kunci pelanggan di ETL: online diambil dari `penjualan.id_akun`, offline dari `penjualan_member.id_akun_customer`; guest = baris khusus "GUEST".
+* Di DW, Member/Guest disimpan sebagai atribut `tipe_pelanggan` di `dim_transaksi` (tidak ada dimensi pelanggan, karena tidak ada visual per orang). Angka sesudah perbaikan OLTP: online 1.496, offline member 1.237, offline guest 690 nota.
 
 ### D9. Pembelian dan biaya
 * Pembelian: hanya `DITERIMA`, tanggal = `tanggal_diterima` (saat stok bertambah dan uang keluar).
@@ -112,25 +112,27 @@ Pembelian dan biaya operasional tidak punya kanal. Saat filter kanal aktif:
 ## 3. Validasi ETL tambahan (dicek setiap ETL dijalankan, gagal = Abort)
 
 1. Σ omzet fakta = Σ `nominal_bayar` OLTP (BERHASIL + SELESAI), per nota.
-2. omzet_kotor − diskon_promo − diskon_poin = omzet, untuk setiap baris.
+2. omzet − hpp = laba_kotor, untuk setiap baris.
 3. Tidak ada baris dengan `harga_satuan < hpp_satuan`.
 4. Tidak ada baris promo di luar periode promonya, atau untuk produk yang tidak terdaftar di promo itu.
 5. Jumlah transaksi, baris, dan unit di DW = OLTP.
 6. Σ pembelian fakta = Σ pembelian DITERIMA OLTP; Σ biaya fakta = Σ pengeluaran non-PEMBELIAN_PRODUK.
-7. `dim_waktu` berisi setiap tanggal dari 1 Des 2025 sampai 30 Nov 2026 tanpa lubang (diperlukan oleh M5).
+7. `dim_waktu` berisi setiap tanggal tanpa lubang (diperlukan oleh M5).
+
+Daftar validasi final ada di [KONSEP_STAR_SCHEMA_DW.md](KONSEP_STAR_SCHEMA_DW.md) bagian 7.
 
 ---
 
-## 4. Perubahan yang perlu dikerjakan (belum dilakukan)
+## 4. Perubahan yang perlu dikerjakan
 
-**OLTP (Orang 1):**
+**OLTP (Orang 1): SELESAI** (commit `acd64f5`, lihat bagian 5):
 * Migrasi: `varian_produk.hpp_rata`, `detail_penjualan.hpp_satuan`.
 * `PurchaseController::receive` memperbarui `hpp_rata`; `SaleService` mengisi `hpp_satuan`.
 * `PromoController::validatePromo`: 3 aturan D4.
 * Seeder: hitung HPP secara kronologis, pola jam realistis (M4), promo tetap tidak tumpang tindih.
 * Audit `database/audit_oltp.sql` ditambah cek margin promo dan HPP.
 
-**DW/ETL:** filter SELESAI, salin `hpp_satuan`, simpan omzet_kotor, diskon_promo, dan diskon_poin, lalu tambah validasi bagian 3.
+**DW/ETL (belum):** mengikuti desain final 3 fakta + 6 dimensi di [KONSEP_STAR_SCHEMA_DW.md](KONSEP_STAR_SCHEMA_DW.md): filter SELESAI, salin `hpp_satuan`, simpan `omzet` dan `diskon_promo`, dan validasi bagian 7 dokumen itu.
 
 **Dashboard:** label "semua kanal" (D5), default 12 bulan terakhir (D6), baseline promo (M5).
 
