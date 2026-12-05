@@ -5,10 +5,13 @@ Sumber: `umkm_dw`. Jalankan ETL lebih dulu.
 ## Menjalankan
 
 1. Laragon: **Start All**.
-2. Buka `C:\schema-workbench\workbench.bat`.
-3. **Options > Connection**: URL `jdbc:mysql://localhost:3306/umkm_dw`, driver `com.mysql.cj.jdbc.Driver`, user `root`, password kosong.
-4. **File > Open**: `forma_umkm_dw.xml`.
-5. **File > New > MDX Query**, tempel satu query dari `query_olap.mdx`, klik **Execute**.
+2. Sekali saja di komputer baru: salin kedua jar di `ETL/koneksi/driver/` ke `C:\schema-workbench\drivers\`.
+3. Buka `C:\schema-workbench\workbench.bat`.
+4. **Options > Connection**: tipe MySQL, Native (JDBC), host `localhost`, database `umkm_dw`, port `3306`, user `root`, password kosong. Klik **Test**.
+5. **File > Open**: `forma_umkm_dw.xml`.
+6. **File > New > MDX Query**, tempel satu query dari `query_olap.mdx`, klik **Execute**.
+
+Cek tanpa GUI: `cek_olap.bat` menjalankan kesembilan query lewat Mondrian, hasilnya harus `9 dari 9`.
 
 ## Cube
 

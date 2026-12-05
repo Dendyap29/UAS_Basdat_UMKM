@@ -8,7 +8,7 @@
 2. Spoon (`C:\pentaho\data-integration\Spoon.bat`): buka `job_etl_umkm_dw.kjb`.
 3. **F9** > **Run**. Semua langkah bercentang hijau.
 
-Cadangan tanpa Spoon: `jalankan_etl.bat`.
+Cadangan tanpa Spoon: `jalankan_etl.bat` (ubah `PDI_HOME` di dalamnya kalau Pentaho tidak ada di `C:\pentaho\data-integration`).
 
 ## Alur
 
@@ -18,7 +18,7 @@ Buat tabel DW > Kosongkan DW > Muat 6 dimensi > Muat 3 fakta > Validasi > Perbar
 
 ## Isi folder
 
-| Berkas | Isi | Baris (30 Nov 2026) |
+| Berkas | Isi | Baris (5 Des 2026) |
 |---|---|---|
 | `job_etl_umkm_dw.kjb` | job utama | |
 | `dimensi/job_dimensi.kjb` | menjalankan 6 transformasi dimensi | |
@@ -34,6 +34,7 @@ Buat tabel DW > Kosongkan DW > Muat 6 dimensi > Muat 3 fakta > Validasi > Perbar
 | `fakta/09_fact_biaya_operasional.ktr` | 1 tagihan biaya | 66 |
 | `validasi/10_validasi_etl.ktr` | 16 pemeriksaan DW vs OLTP | |
 | `sql/` | DDL, query validasi, `cek_isi_dw.sql` | |
+| `koneksi/` | contoh `jdbc.properties` dan driver MySQL | |
 
 Membuka isi satu langkah job: klik kanan > **Open Referenced Object**.
 Melihat hasil validasi: buka `10_validasi_etl`, klik dua kali langkah pertama > **Preview**,
@@ -43,5 +44,13 @@ Kolom "Rows" di HeidiSQL hanya perkiraan. Jumlah pasti: jalankan `sql/cek_isi_dw
 
 ## Koneksi
 
-JNDI `UMKM_OLTP` dan `UMKM_DW` di `C:\pentaho\data-integration\simple-jndi\jdbc.properties`.
-Di komputer lain, tambahkan isi `koneksi/jdbc.properties.contoh` ke berkas itu.
+Job memakai dua koneksi JNDI: `UMKM_OLTP` (database `umkm_pakaian`) dan `UMKM_DW` (database `umkm_dw`).
+Di komputer baru:
+
+1. Salin `koneksi/driver/mysql-connector-j-26.7.0.jar` ke `C:\pentaho\data-integration\lib\`.
+2. Tambahkan isi `koneksi/jdbc.properties.contoh` ke `C:\pentaho\data-integration\simple-jndi\jdbc.properties`.
+   Kalau MySQL memakai password atau port lain, sesuaikan di situ.
+3. Buka ulang Spoon.
+
+Nama database harus `umkm_pakaian` dan `umkm_dw`, karena validasi membandingkan kedua database itu
+secara langsung. Langkah lengkap dan daftar error: `docs/SETUP_AND_RUN.md`.

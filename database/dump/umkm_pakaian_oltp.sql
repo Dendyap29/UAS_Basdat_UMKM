@@ -1,3 +1,7 @@
+-- FORMA UMKM: basis data operasional (OLTP). Nama database harus tetap `umkm_pakaian`.
+-- Impor: HeidiSQL File > Run SQL file, phpMyAdmin Import, atau: mysql -uroot < umkm_pakaian_oltp.sql
+CREATE DATABASE IF NOT EXISTS `umkm_pakaian` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE `umkm_pakaian`;
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;

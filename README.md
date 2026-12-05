@@ -1,185 +1,94 @@
-# FORMA Fashion — Sistem Monitoring Transaksi Keuangan & Persediaan UMKM Pakaian + Data Warehouse (OLAP)
+# FORMA Fashion: Sistem Penjualan, Persediaan, dan Data Warehouse UMKM Pakaian
 
-**FORMA Fashion** adalah aplikasi web untuk pengelolaan operasional dan analitik **UMKM Pakaian** yang mengintegrasikan dua arsitektur database:
-1. **Database Operasional (OLTP — `umkm_pakaian`)**:
-   * **E-Commerce Online** untuk pelanggan (`CUSTOMER`)
-   * **Point of Sale (POS) Kasir** untuk transaksi toko offline (`KASIR`)
-   * **Backoffice Operasional & Kartu Stok** untuk pengelola (`ADMIN`)
-2. **Database Analitik (Data Warehouse — `umkm_dw`)**:
-   * **Fact constellation**: 3 tabel fakta (`fact_penjualan`, `fact_pembelian`, `fact_biaya_operasional`) dan 6 dimensi (`dim_waktu`, `dim_produk`, `dim_promo`, `dim_transaksi`, `dim_supplier`, `dim_jenis_pengeluaran`)
-   * **ETL Pentaho** satu jalur: `ETL/job_etl_umkm_dw.kjb` (reset, 6 dimensi, 3 fakta, 16 pemeriksaan validasi; panduan: [ETL/PANDUAN.md](ETL/PANDUAN.md))
-   * **OLAP Mondrian**: [OLAP/forma_umkm_dw.xml](OLAP/forma_umkm_dw.xml) (3 cube + virtual cube `Keuangan`), query MDX di [OLAP/query_olap.mdx](OLAP/query_olap.mdx)
-   * **Dashboard admin** (`/admin`) yang membaca DW
+Proyek UAS Basis Data Kelompok F (SD-A1), Teknologi Sains Data, Universitas Airlangga.
 
-> Mulai dari [docs/SETUP_AND_RUN.md](docs/SETUP_AND_RUN.md). Rancangan DW: [docs/KONSEP_STAR_SCHEMA_DW.md](docs/KONSEP_STAR_SCHEMA_DW.md), diagram di [star_schema/](star_schema/README.md).
+Website ini mencatat penjualan online dan offline, pembelian barang, stok per varian (ukuran dan warna),
+promo, poin member, dan biaya operasional. Data transaksinya dipindahkan ke data warehouse dengan
+Pentaho, dianalisis dengan cube Mondrian, lalu ditampilkan di dashboard admin.
 
----
-
-## Daftar Isi
-- [Teknologi yang Digunakan](#teknologi-yang-digunakan)
-- [Hak Akses & Fitur Berdasarkan Peran (RBAC)](#hak-akses--fitur-berdasarkan-peran-rbac)
-- [Aturan & Logika Bisnis Inti](#aturan--logika-bisnis-inti)
-- [Arsitektur Basis Data](#arsitektur-basis-data)
-  - [1. Skema Operasional (OLTP — `umkm_pakaian`)](#1-skema-operasional-oltp--umkm_pakaian)
-  - [2. Skema Data Warehouse (Star Schema — `umkm_dw`)](#2-skema-data-warehouse-star-schema--umkm_dw)
-- [Proses ETL & OLAP](#proses-etl--olap)
-- [Panduan Instalasi & Konfigurasi](#panduan-instalasi--konfigurasi)
-- [Akun Demo Bawaan (`PrototypeSeeder`)](#akun-demo-bawaan-prototypeseeder)
-- [Pengujian Sistem (`PHPUnit`)](#pengujian-sistem-phpunit)
-- [Struktur Direktori Utama](#struktur-direktori-utama)
-
----
-
-## Teknologi yang Digunakan
-* **Backend Framework**: Laravel 12 (`php: ^8.2`)
-* **Database Operasional (OLTP)**: MySQL (`umkm_pakaian`)
-* **Database Analitik (Data Warehouse)**: MySQL (`umkm_dw`)
-* **Frontend**: Laravel Blade + CSS Kustom (`public/css/forma.css`) + grafik SVG (`public/js/dashboard.js`)
-* **ETL Engine**: Pentaho Data Integration 9.4 (Spoon/Kitchen): 10 transformation (`.ktr`) + 3 job (`.kjb`) di `ETL/`
-* **OLAP**: Mondrian (Schema Workbench) dengan skema `OLAP/forma_umkm_dw.xml` dan query `OLAP/query_olap.mdx`; padanan SQL di `OLAP/query_pembanding.sql`
-* **Lingkungan lokal yang diuji**: Laragon (MySQL 8.0.30), PHP 8.2, Java 21
-* **Testing**: PHPUnit 11 (`FinalSystemSmokeTest`, `DataWarehouseDashboardTest`)
-
----
-
-## Hak Akses & Fitur Berdasarkan Peran (RBAC)
-
-Sistem menerapkan satu pintu autentikasi (`/login`) yang menerima **ID Akun**, **Username**, atau **Email**, lalu mengarahkan pengguna sesuai `tipe_akun` melalui `RoleMiddleware`:
-
-### 1. Publik / Pengunjung (`/`)
-* **Landing Page (`home.blade.php`)**: Menampilkan 4 produk aktif terbaru yang masih memiliki stok varian `> 0`.
-* **Login & Registrasi (`/login`, `/register`)**: Pendaftaran mandiri untuk akun `CUSTOMER` baru.
-
-### 2. Customer (`CUSTOMER` — Prefix `/customer`)
-* **Dashboard Pelanggan**: Saldo poin member, top best seller, dan ringkasan pesanan.
-* **Katalog, Promo & Detail Produk (`/customer/katalog`, `/customer/promo`, `/customer/produk/{id}`)**: Pencarian, filter kategori, informasi harga diskon promo aktif, serta pemilihan varian ukuran dan warna.
-* **Keranjang Belanja (`/customer/keranjang`)**: Pengelolaan keranjang berbasis session dengan validasi stok varian.
-* **Checkout & Simulasi Pembayaran QR (`/customer/checkout`, `/customer/pembayaran/{id}`)**: Alamat pengiriman, redeem poin, serta simulasi bayar `BERHASIL` / `GAGAL`.
-* **Manajemen Pesanan & Profil (`/customer/pesanan`, `/customer/profil`)**: Pelacakan status (`BARU` → `DIPROSES` → `DIKIRIM` → `SELESAI` atau `BATAL`), pembatalan pesanan `MENUNGGU`, dan pembaruan profil.
-
-### 3. Kasir (`KASIR` — Prefix `/kasir`)
-* **Dashboard & Riwayat Kasir (`/kasir`, `/kasir/riwayat`)**: Pantauan transaksi kasir.
-* **Point of Sale / POS Offline (`/kasir/pos`)**: Pemilihan produk & varian, penautan member (`CUSTOMER`) atau pembeli *guest* non-member, redeem/earn poin, pilihan pembayaran `TUNAI` atau `QR`, dan cetak struk (`/kasir/struk/{id}`).
-
-### 4. Admin (`ADMIN` — Prefix `/admin`)
-* **Dashboard (`/admin`)**: KPI dan grafik dari Data Warehouse dengan filter periode dan kanal, ditambah daftar stok menipis. Rincian di [docs/DASHBOARD.md](docs/DASHBOARD.md).
-* **Master Data**: Akun Staf (`/admin/akun`), Kategori (`/admin/kategori`), Produk & Varian (`/admin/produk`), serta Supplier (`/admin/supplier`).
-* **Pembelian / Restock (`/admin/pembelian`)**: Pembuatan PO (`DIPESAN`), penerimaan barang (`DITERIMA`, mengisi `tanggal_diterima`, menambah stok varian, mencatat riwayat `mutasi_stok` `MASUK`, serta membuat `pengeluaran` `PEMBELIAN_PRODUK` otomatis), dan pembatalan (`BATAL`).
-* **Monitoring Penjualan (`/admin/penjualan`)**: Filter kanal & status bayar serta pembaruan status pesanan online berbayar (`DIPROSES` → `DIKIRIM` → `SELESAI`).
-* **Promo & Pengeluaran (`/admin/promo`, `/admin/pengeluaran`)**: Kampanye promo diskon persentase per periode dan pencatatan pengeluaran operasional manual (`LISTRIK`, `INTERNET`, `SEWA`, `ONGKIR`, `PERAWATAN`, `LAINNYA`).
-
----
-
-## Aturan & Logika Bisnis Inti
-
-1. **`PricingService` (`app/Services/PricingService.php`)**:
-   * Menentukan promo aktif dengan diskon persentase terbesar untuk setiap produk (`activePromo()`).
-   * Menyimpan *snapshot* `harga_normal`, `harga_satuan` (setelah promo), `persen_diskon`, dan `id_promo` pada `detail_penjualan`.
-2. **`PointService` (`app/Services/PointService.php`)**:
-   * `1 Poin = Rp500` (`POINT_VALUE = 500`).
-   * Perolehan `1 Poin` tiap kelipatan `Rp10.000` (`EARN_PER_RUPIAH = 10000`) dari subtotal setelah diskon promo (sebelum redeem poin) pada transaksi `BERHASIL` & bukan `BATAL` (online maupun offline via `penjualan_member`).
-3. **`SaleService` (`app/Services/SaleService.php`)**:
-   * Menggunakan `DB::transaction` dan `lockForUpdate()` saat memvalidasi stok & poin, mengurangi `varian_produk.stok`, serta mencatat histori keluar barang pada `mutasi_stok` (`KELUAR`).
-
----
-
-## Arsitektur Basis Data
-
-### 1. Skema Operasional (OLTP — `umkm_pakaian`)
-Lokasi migrasi: `database/migrations/` (14 tabel: 13 tabel transaksi utama + tabel kartu stok `mutasi_stok`).
-
-* `akun`, `kategori_produk`, `produk`, `varian_produk`, `supplier`
-* `pembelian_produk` (dilengkapi `tanggal_diterima`), `detail_pembelian`
-* `penjualan`, `penjualan_member`, `detail_penjualan` (dilengkapi `harga_normal`, `persen_diskon`, `id_promo`)
-* `pengeluaran`, `promo`, `promo_produk`, `mutasi_stok` (`MASUK`, `KELUAR`, `PENYESUAIAN`)
-
-### 2. Skema Data Warehouse (`umkm_dw`)
-Struktur dibuat oleh migrasi `database/migrations/dw/` (DDL setara: `database/dw/umkm_dw_schema.sql`); isinya dimuat oleh Pentaho.
-
-| Fakta | Grain | Dimensi | Angka |
-| :--- | :--- | :--- | :--- |
-| `fact_penjualan` | 1 barang di 1 nota valid (BERHASIL dan SELESAI) | waktu, produk, promo, transaksi | qty, omzet, diskon_promo, hpp, laba_kotor |
-| `fact_pembelian` | 1 barang di 1 pembelian DITERIMA | waktu, produk, supplier | qty_beli, nilai_pembelian |
-| `fact_biaya_operasional` | 1 tagihan biaya (tanpa PEMBELIAN_PRODUK) | waktu, jenis pengeluaran | nominal |
-
-Alasan desain: [docs/KONSEP_STAR_SCHEMA_DW.md](docs/KONSEP_STAR_SCHEMA_DW.md).
-
----
-
-## Proses ETL & OLAP
-
-* **ETL**: jalankan `ETL/job_etl_umkm_dw.kjb` di Spoon, atau headless lewat Kitchen (lihat [ETL/PANDUAN.md](ETL/PANDUAN.md)). Job gagal otomatis jika ada pemeriksaan rekonsiliasi yang FAIL. Laravel tidak menjalankan ETL.
-* **OLAP**: buka `OLAP/forma_umkm_dw.xml` di Schema Workbench (lihat [OLAP/PANDUAN.md](OLAP/PANDUAN.md)).
-* **Validasi**: `ETL/sql/10_validasi_etl.sql` (16 pemeriksaan OLTP vs DW).
-
----
-
-## Panduan Instalasi & Konfigurasi
-
-### 1. Buat Database & Atur `.env`
-Buat dua database di MySQL/phpMyAdmin: `umkm_pakaian` (OLTP) dan `umkm_dw` (DW).
-```env
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=umkm_pakaian
-DB_USERNAME=root
-DB_PASSWORD=
-
-DB_DW_HOST=127.0.0.1
-DB_DW_PORT=3306
-DB_DW_DATABASE=umkm_dw
-DB_DW_USERNAME=root
-DB_DW_PASSWORD=
+```
+umkm_pakaian (OLTP)  --Pentaho ETL-->  umkm_dw (data warehouse)  -->  dashboard admin Laravel
+                                                                 -->  OLAP Mondrian (Schema Workbench)
 ```
 
-### 2. Migrasi, Seeder 12 Bulan, & ETL
-```bash
-composer install
-php artisan key:generate
+Cara memasang dan menjalankan dari nol, termasuk koneksi Pentaho dan Schema Workbench:
+[docs/SETUP_AND_RUN.md](docs/SETUP_AND_RUN.md).
 
-# Migrasi & seed database OLTP (32 produk, 6 kategori, 160 customer, 10 promo, transaksi 1 Des 2025 - 30 Nov 2026)
-php artisan migrate:fresh --seed
+## Isi repositori
 
-# Buat struktur star schema pada database Data Warehouse
-php artisan migrate:fresh --database=dw --path=database/migrations/dw
+| Folder | Isi |
+|---|---|
+| `app/`, `resources/`, `public/`, `routes/` | aplikasi Laravel (customer, kasir, admin, dashboard) |
+| `database/migrations/` | 14 tabel OLTP; `database/migrations/dw/` untuk tabel data warehouse |
+| `database/seeders/` | data contoh 1 Des 2025 – 30 Nov 2026 |
+| `database/dump/` | dump `umkm_pakaian` dan `umkm_dw` (langsung membuat database saat diimpor) |
+| `database/audit_oltp.sql` | 32 pemeriksaan kualitas data OLTP |
+| `ETL/` | job dan transformasi Pentaho, contoh koneksi, driver MySQL, panduan |
+| `OLAP/` | skema Mondrian, 9 query MDX, query SQL pembanding, alat cek tanpa GUI |
+| `star_schema/` | diagram fact constellation dan star schema tiap fakta |
+| `docs/` | rancangan, panduan menjalankan, dashboard, hasil pengujian |
+| `tests/` | pengujian otomatis (PHPUnit) |
 
-# Isi Data Warehouse: jalankan job Pentaho ETL/job_etl_umkm_dw.kjb
-# (Spoon, atau Kitchen; langkah lengkap di docs/SETUP_AND_RUN.md)
+## Teknologi
 
-# Jalankan server
-php artisan serve
-```
+Laravel 12 (PHP 8.2), MySQL 8.0 (Laragon), Pentaho Data Integration 9.4, Mondrian Schema Workbench,
+Java 21. Grafik dashboard dibuat dengan SVG tanpa pustaka dari internet.
 
-Alternatif tanpa seeder: impor `database/dump/umkm_pakaian_oltp.sql` ke `umkm_pakaian` dan `database/dump/umkm_dw.sql` ke `umkm_dw`.
-Pengecekan kualitas data OLTP: `mysql -uroot umkm_pakaian < database/audit_oltp.sql` (32 pemeriksaan, semua harus `PASS`).
+## Peran pengguna
 
----
+Satu halaman login (`/login`) untuk tiga peran. Login bisa memakai ID akun, username, atau email.
 
-## Akun Demo Bawaan (`PrototypeSeeder`)
+* Customer (`/customer`): katalog, keranjang, checkout, pembayaran QR simulasi, riwayat pesanan, poin.
+* Kasir (`/kasir`): POS untuk member atau guest, bayar tunai atau QR, struk, riwayat transaksi.
+* Admin (`/admin`): dashboard dari data warehouse, akun staf, kategori, produk dan varian, supplier,
+  pembelian dan penerimaan barang, monitoring penjualan, promo, pengeluaran. Daftar stok yang perlu
+  dibeli ulang ada di menu Produk.
 
-| Peran (`tipe_akun`) | ID Akun | Username | Email | Password | Status |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **ADMIN** | `ADM021` | `admin` | `admin@forma.local` | `admin123` | `AKTIF` |
-| **ADMIN** | `ADM022` | `dinda_adm` | `dinda@forma.local` | `admin123` | `AKTIF` |
-| **KASIR** | `KSR001` | `siti` | `siti.amalia@example.com` | `kasir123` | `AKTIF` |
-| **KASIR** | `KSR002` | `rizky` | `rizky.ramadhan@example.com` | `kasir123` | `AKTIF` |
-| **KASIR** | `KSR003` | `nabila` | `nabila.rahma@example.com` | `kasir123` | `NONAKTIF` |
-| **KASIR** | `KSR004` | `bagas` | `bagas.pratama@example.com` | `kasir123` | `AKTIF` |
-| **CUSTOMER** | `CUST123` | `budi` | `budi.santoso@example.com` | `budi123` | `AKTIF` |
-| **CUSTOMER** | `CUST124` | `alya` | `alya.putri@example.com` | `alya123` | `AKTIF` |
-| **CUSTOMER** | `CUST125` | `raka` | `raka.mahendra@example.com` | `raka123` | `AKTIF` |
-| **CUSTOMER** | `CUST126` | `nadia` | `nadia.prameswari@example.com` | `nadia123` | `AKTIF` |
+## Aturan bisnis utama
 
-*(Plus `CUST201` s.d. `CUST356` dengan password default `customer123`.)*
+* Stok bertambah saat pembelian diterima dan berkurang saat pembayaran penjualan berhasil.
+  Setiap perubahan dicatat di `mutasi_stok`.
+* HPP memakai rata-rata bergerak (`varian_produk.hpp_rata`) dan disalin ke `detail_penjualan.hpp_satuan`
+  saat barang terjual.
+* Promo 1–50%, harga promo minimal HPP + 10%, satu produk tidak boleh ikut dua promo yang tanggalnya beririsan.
+* Poin: 1 poin tiap Rp10.000 belanja, 1 poin = Rp500 potongan.
+* Penjualan dihitung sebagai pendapatan kalau pembayaran BERHASIL dan status SELESAI.
 
----
+## Data warehouse
 
-## Pengujian Sistem (`PHPUnit`)
+| Fakta | Satu baris berarti | Dimensi | Ukuran |
+|---|---|---|---|
+| `fact_penjualan` | satu barang pada satu nota valid | waktu, produk, promo, transaksi | qty, omzet, diskon_promo, hpp, laba_kotor |
+| `fact_pembelian` | satu barang pada pembelian yang diterima | waktu, produk, supplier | qty_beli, nilai_pembelian |
+| `fact_biaya_operasional` | satu tagihan biaya (tanpa pembelian barang) | waktu, jenis pengeluaran | nominal |
 
-```bash
+Dimensi: `dim_waktu`, `dim_produk`, `dim_promo`, `dim_transaksi`, `dim_supplier`, `dim_jenis_pengeluaran`.
+Alasan desain: [docs/KONSEP_STAR_SCHEMA_DW.md](docs/KONSEP_STAR_SCHEMA_DW.md). Dashboard:
+[docs/DASHBOARD.md](docs/DASHBOARD.md).
+
+## Akun contoh (dari seeder)
+
+| Peran | ID | Username | Password |
+|---|---|---|---|
+| Admin | ADM021 | `admin` | `admin123` |
+| Admin | ADM022 | `dinda_adm` | `admin123` |
+| Kasir | KSR001 | `siti` | `kasir123` |
+| Kasir | KSR002 | `rizky` | `kasir123` |
+| Kasir | KSR003 | `nabila` | `kasir123` (nonaktif) |
+| Kasir | KSR004 | `bagas` | `kasir123` |
+| Customer | CUST123 | `budi` | `budi123` |
+| Customer | CUST124 | `alya` | `alya123` |
+| Customer | CUST125 | `raka` | `raka123` |
+| Customer | CUST126 | `nadia` | `nadia123` |
+
+Customer lain (`CUST201` sampai `CUST356`) memakai password `customer123`.
+
+## Pengujian
+
+```powershell
 php artisan test
 ```
-* **`tests/Feature/FinalSystemSmokeTest.php`**: Pengujian RBAC, restock pembelian (`tanggal_diterima` + `mutasi_stok`), validasi poin, checkout online/POS offline, serta penyimpanan `harga_normal`, `persen_diskon`, & `id_promo`.
-* **`tests/Feature/DataWarehouseDashboardTest.php`**: skema DW tepat 3 fakta dan 6 dimensi, ETL tidak dijalankan dari Laravel, serta KPI dan drill-across dashboard dicocokkan dengan data DW yang nilainya diketahui.
-* Rekonsiliasi ETL terhadap OLTP diuji oleh transformasi Pentaho `10_validasi_etl.ktr`; angka MDX dibandingkan dengan `OLAP/query_pembanding.sql`.
+
+Hasil terakhir (5 Des 2026): 30 tes otomatis lulus, 42/42 kasus blackbox lulus, validasi ETL 16/16,
+audit data OLTP 32/32, 9 query MDX sama dengan SQL. Rincian:
+[docs/pengujian/HASIL_PENGUJIAN.md](docs/pengujian/HASIL_PENGUJIAN.md).

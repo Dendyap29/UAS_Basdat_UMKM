@@ -1,3 +1,7 @@
+-- FORMA UMKM: data warehouse. Nama database harus tetap `umkm_dw`.
+-- Impor: HeidiSQL File > Run SQL file, phpMyAdmin Import, atau: mysql -uroot < umkm_dw.sql
+CREATE DATABASE IF NOT EXISTS `umkm_dw` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE `umkm_dw`;
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
