@@ -123,10 +123,12 @@ class AnalyticsController extends Controller
     private function bacaFilter(Request $request, Collection $waktu): array
     {
         $tahunAda = $waktu->pluck('tahun')->map(fn ($t) => (int) $t)->unique();
-        $periode = (string) $request->query('periode', '12bulan');
+        // Bawaan "semua": KPI selalu sama dengan total OLTP, termasuk saat ada transaksi di bulan baru.
+        $periode = (string) $request->query('periode', 'semua');
 
-        if (! preg_match('/^(\d{4})(?:-(Q[1-4]|M(?:0[1-9]|1[0-2])))?$/', $periode, $m) || ! $tahunAda->contains((int) $m[1])) {
-            $periode = '12bulan';
+        if ($periode !== '12bulan'
+            && (! preg_match('/^(\d{4})(?:-(Q[1-4]|M(?:0[1-9]|1[0-2])))?$/', $periode, $m) || ! $tahunAda->contains((int) $m[1]))) {
+            $periode = 'semua';
         }
 
         $kanal = $request->query('kanal');
@@ -142,6 +144,9 @@ class AnalyticsController extends Controller
 
     private function pilihHari(Collection $waktu, array $filter): Collection
     {
+        if ($filter['periode'] === 'semua') {
+            return $waktu;
+        }
         if ($filter['periode'] === '12bulan') {
             $urut = $waktu->map(fn ($w) => $w->tahun * 12 + $w->bulan);
             $batas = $urut->max() - 11;

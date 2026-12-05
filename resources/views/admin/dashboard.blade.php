@@ -18,7 +18,7 @@
     <div>
         <h1>Dashboard</h1>
         @if($siap)
-            <p class="muted">{{ $labelPeriode }} · {{ $filter['kanal'] ?? 'Semua kanal' }}</p>
+            <p class="muted">{{ $labelPeriode }} · {{ $filter['kanal'] ?? 'Semua kanal' }} · data sampai {{ $dataSampai }}</p>
         @endif
     </div>
 </div>
@@ -40,7 +40,8 @@
         <form method="GET" class="db-filter">
             <label>Periode
                 <select name="periode" onchange="this.form.submit()">
-                    <option value="12bulan">12 bulan terakhir</option>
+                    <option value="semua">Semua periode</option>
+                    <option value="12bulan" @selected($filter['periode'] === '12bulan')>12 bulan terakhir</option>
                     @foreach($pilihanPeriode as $tahun => $isi)
                         <optgroup label="{{ $tahun }}">
                             @foreach($isi as $nilai => $teks)

@@ -141,6 +141,24 @@ class DataWarehouseDashboardTest extends TestCase
         $this->assertSame('Supplier Uji', $view->viewData('supplier')[0]['nama']);
     }
 
+    public function test_category_filter_shows_only_that_category_and_ignores_unknown(): void
+    {
+        $this->loadFixture();
+
+        $semua = $this->dashboard();
+        $this->assertSame('semua', $semua->viewData('filter')['periode']);   // bawaan: seluruh data
+        $this->assertCount(2, $semua->viewData('topProduk'));                  // Kaos Basic dan Jaket Kerja
+
+        $kaos = $this->dashboard(['kat' => 'Kaos']);
+        $this->assertSame(['Kaos'], array_values(array_unique(array_column($kaos->viewData('topProduk'), 'kategori'))));
+        $this->assertSame(['M'], $kaos->viewData('heatUkuran')['ukuran']);      // heatmap ikut kategori
+        $kaos->assertSee('Produk Kaos');
+
+        $asing = $this->dashboard(['kat' => 'Topi']);
+        $this->assertNull($asing->viewData('filter')['kat']);
+        $this->assertCount(2, $asing->viewData('topProduk'));
+    }
+
     private function dashboard(array $query = [])
     {
         return $this->actingAs($this->admin)->get(route('admin.dashboard', $query))->assertOk()->assertSee('window.FORMA', false)

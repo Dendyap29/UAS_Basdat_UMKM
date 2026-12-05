@@ -69,8 +69,8 @@ Pembelian dan biaya operasional tidak punya kanal. Saat filter kanal aktif:
 
 ### D6. Pembanding KPI dan rentang waktu
 * Data mencakup **1 Des 2025 – 30 Nov 2026** (tepat 12 bulan, bulan terakhir penuh). Akibatnya tahun **2025 hanya berisi Desember**.
-* Filter default **"12 bulan terakhir"**, bukan tahun kalender. Pilihan tahun 2025 diberi tanda "1 bulan".
-* "% vs periode sebelumnya" = periode yang sama panjangnya tepat sebelumnya (bulan vs bulan lalu, kuartal vs kuartal lalu). Untuk "12 bulan terakhir" dan tahun, tampil "–", karena tidak ada data tahun sebelumnya. Perbandingan tahun-ke-tahun tidak ditampilkan.
+* Filter default **"Semua periode"** (revisi 5 Des 2026; sebelumnya "12 bulan terakhir"), bukan tahun kalender, supaya KPI selalu sama dengan total OLTP walau ada transaksi di bulan baru. "12 bulan terakhir" tetap ada sebagai pilihan. Pilihan tahun 2025 diberi tanda "1 bulan".
+* "% vs periode sebelumnya" = periode yang sama panjangnya tepat sebelumnya (bulan vs bulan lalu, kuartal vs kuartal lalu). Untuk "Semua periode", "12 bulan terakhir", dan tahun, tampil "–", karena tidak ada data tahun sebelumnya. Perbandingan tahun-ke-tahun tidak ditampilkan.
 
 ### D7. Pesanan batal tidak masuk DW
 85 pesanan online GAGAL/BATAL (Rp63.306.760) tidak masuk, sesuai keputusan. Konsekuensinya, dashboard tidak bisa menampilkan tingkat pembatalan. Ini ditulis sebagai **keterbatasan** dan saran pengembangan.
@@ -97,7 +97,7 @@ Pembelian dan biaya operasional tidak punya kanal. Saat filter kanal aktif:
 | M4 | **Jam transaksi seragam** (setiap jam 09–21 berisi 233–286 trx) | Heatmap hari × jam (V9) datar, tidak ada informasi | Perbaiki seeder: puncak jam makan siang dan sore–malam, online lebih banyak di malam hari. Pola hari sudah realistis (Sabtu/Minggu ≈1,45× hari biasa). Kalau seeder tidak diubah, V9 diganti batang per hari. |
 | M5 | Baseline promo "30 hari sebelum" tidak cukup: PRM004 mulai 6 Des 2025, padahal data mulai 1 Des (hanya 5 hari) | Uplift PRM004 tidak valid | Baseline = rata-rata unit/hari **produk yang sama pada semua hari tanpa promo**. Penyebut "hari" diambil dari `dim_waktu` (hari tanpa penjualan tetap dihitung), bukan dari jumlah baris fakta. |
 | M6 | PRM010 (4 Des 2026) berada di luar rentang data, 0 penjualan | Muncul sebagai titik kosong di V10 | V10 hanya menampilkan promo yang periodenya beririsan dengan data |
-| M7 | Tahun 2025 hanya 1 bulan | Perbandingan 2026 vs 2025 menyesatkan | D6: default 12 bulan terakhir, tanpa YoY |
+| M7 | Tahun 2025 hanya 1 bulan | Perbandingan 2026 vs 2025 menyesatkan | D6: default semua periode, tanpa YoY |
 | M8 | Filter kanal diterapkan ke biaya | Laba operasional per kanal jadi angka karangan | D5 |
 | M9 | Alokasi poin ke baris menimbulkan selisih pembulatan | Σ omzet DW ≠ Σ nominal_bayar beberapa rupiah | D2: sisa pembulatan ke baris terakhir, lalu divalidasi per nota |
 | M10 | `PEMBELIAN_PRODUK` di tabel pengeluaran | Pembelian terhitung dua kali di uang keluar | D9 |
@@ -134,7 +134,7 @@ Daftar validasi final ada di [KONSEP_STAR_SCHEMA_DW.md](KONSEP_STAR_SCHEMA_DW.md
 
 **DW/ETL (sudah):** mengikuti desain final 3 fakta + 6 dimensi di [KONSEP_STAR_SCHEMA_DW.md](KONSEP_STAR_SCHEMA_DW.md): filter SELESAI, salin `hpp_satuan`, simpan `omzet` dan `diskon_promo`, dan validasi bagian 7 dokumen itu.
 
-**Dashboard:** label "semua kanal" (D5), default 12 bulan terakhir (D6), baseline promo (M5).
+**Dashboard:** label "semua kanal" (D5), default semua periode (D6), baseline promo (M5).
 
 ---
 

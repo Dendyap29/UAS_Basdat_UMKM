@@ -7,12 +7,15 @@ dashboard: stok adalah data berjalan (OLTP), jadi ditampilkan di menu Produk.
 
 | Filter | Pilihan | Berlaku untuk |
 |---|---|---|
-| Periode | 12 bulan terakhir, tahun, kuartal, bulan | semua bagian 1–5 |
+| Periode | semua periode (bawaan), 12 bulan terakhir, tahun, kuartal, bulan | semua bagian 1–5 |
 | Kanal | semua, Online, Offline | penjualan saja |
 
 Pembelian dan biaya tidak punya kanal, jadi laba operasional, uang masuk/keluar, laba
 rugi, supplier, dan biaya selalu menghitung semua kanal. Perbandingan "periode sebelumnya" muncul
 saat memilih bulan atau kuartal.
+
+Bawaan "Semua periode" dipilih supaya KPI selalu sama dengan total OLTP. Kalau ada transaksi di bulan baru,
+"12 bulan terakhir" akan bergeser dan bulan pertama keluar dari hitungan, jadi tidak dipakai sebagai bawaan.
 
 Pilihan kategori di tabel produk: "Semua kategori" = 10 produk terlaris, satu kategori = semua
 produk kategori itu (tiap kategori 4–7 produk). Heatmap ukuran × warna ikut kategori yang dipilih.
