@@ -3,13 +3,13 @@
     'use strict';
 
     var data = window.FORMA;
-    var BIRU = '#2a78d6', ORANYE = '#eb6834', HIJAU = '#1baf7a';
+    var BIRU = '#2a78d6', ORANYE = '#eb6834', HIJAU = '#1baf7a', ABU = '#8a867f';
     var NS = 'http://www.w3.org/2000/svg';
 
     var rp = function (v) { return (v < 0 ? '-' : '') + 'Rp' + Math.round(Math.abs(v)).toLocaleString('id-ID'); };
     var ringkas = function (v) {
         var a = Math.abs(v), t = v < 0 ? '-' : '';
-        if (a >= 1e9) return t + (a / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' M';
+        if (a >= 1e9) return t + (a / 1e9).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' M';
         if (a >= 1e6) return t + (a / 1e6).toLocaleString('id-ID', { maximumFractionDigits: a >= 1e8 ? 0 : 1 }) + ' jt';
         if (a >= 1e3) return t + Math.round(a / 1e3) + ' rb';
         return t + a;
@@ -24,6 +24,7 @@
         return e;
     }
 
+    /* Tooltip bersama. Disembunyikan saat scroll supaya tidak tertinggal di atas grafik lain. */
     var tip = document.createElement('div');
     tip.className = 'db-tip';
     document.body.appendChild(tip);
@@ -38,8 +39,18 @@
         tip.style.left = x + 'px';
         tip.style.top = y + 'px';
     });
+    window.addEventListener('scroll', function () { tip.style.display = 'none'; }, { passive: true });
 
     var daftar = [];
+    function gambarDi(kotak, isi) {
+        var gambar = function () {
+            kotak.innerHTML = '';
+            var w = kotak.clientWidth, h = kotak.clientHeight;
+            if (w && h) isi(el('svg', { viewBox: '0 0 ' + w + ' ' + h }, kotak), w, h);
+        };
+        daftar.push(gambar);
+        gambar();
+    }
     function grafik(id, isi, legenda) {
         var kotak = document.getElementById(id);
         if (!kotak) return;
@@ -56,13 +67,7 @@
             });
             kotak.parentNode.insertBefore(l, kotak);
         }
-        var gambar = function () {
-            kotak.innerHTML = '';
-            var w = kotak.clientWidth, h = kotak.clientHeight;
-            if (w && h) isi(el('svg', { viewBox: '0 0 ' + w + ' ' + h }, kotak), w, h);
-        };
-        daftar.push(gambar);
-        gambar();
+        gambarDi(kotak, isi);
     }
     var tunda;
     window.addEventListener('resize', function () {
@@ -87,6 +92,37 @@
         });
     }
 
+    var t = data.tren;
+
+    /* Garis kecil (sparkline) di kartu KPI. Titik terakhir ditandai. */
+    function spark(kotak, nilai, warna, label) {
+        if (!nilai || nilai.length < 2) return;
+        gambarDi(kotak, function (svg, w, h) {
+            var min = Math.min.apply(null, nilai), maks = Math.max.apply(null, nilai), r = (maks - min) || 1;
+            var x = function (i) { return 3 + i * (w - 6) / (nilai.length - 1); };
+            var y = function (v) { return h - 3 - (v - min) / r * (h - 6); };
+            var titik = nilai.map(function (v, i) { return x(i) + ',' + y(v); });
+            el('polygon', { points: x(0) + ',' + h + ' ' + titik.join(' ') + ' ' + x(nilai.length - 1) + ',' + h, fill: warna, opacity: .1 }, svg);
+            el('polyline', { points: titik.join(' '), fill: 'none', stroke: warna, 'stroke-width': 2, 'stroke-linejoin': 'round' }, svg);
+            el('circle', { cx: x(nilai.length - 1), cy: y(nilai[nilai.length - 1]), r: 3, fill: warna }, svg);
+            var lebar = (w - 6) / nilai.length;
+            nilai.forEach(function (v, i) {
+                el('rect', { x: x(i) - lebar / 2, y: 0, width: lebar, height: h, fill: 'transparent', 'data-tip': t.label[i] + ': ' + label(v) }, svg);
+            });
+        });
+    }
+
+    var aov = t.omzet.map(function (v, i) { return t.trx[i] ? v / t.trx[i] : 0; });
+    var seriKpi = {
+        omzet: [t.omzet, BIRU, rp], laba: [t.laba, HIJAU, rp], laba_operasional: [t.laba_operasional, HIJAU, rp],
+        trx: [t.trx, BIRU, function (v) { return v.toLocaleString('id-ID') + ' nota'; }], aov: [aov, BIRU, rp],
+        unit: [t.unit, BIRU, function (v) { return v.toLocaleString('id-ID') + ' unit'; }]
+    };
+    document.querySelectorAll('.db-spark[data-seri]').forEach(function (k) {
+        var s = seriKpi[k.getAttribute('data-seri')];
+        if (s) spark(k, s[0], s[1], s[2]);
+    });
+
     /* Garis (tren) dan area (uang masuk vs keluar) per periode. */
     function garis(svg, w, h, label, seri, isiArea) {
         var kiri = 56, kanan = w - 12, atas = 8, bawah = h - 22;
@@ -99,8 +135,8 @@
         sumbuY(svg, s, y, kiri, kanan);
 
         var lompat = Math.ceil(n / Math.max(1, Math.floor((kanan - kiri) / 52)));
-        label.forEach(function (t, i) {
-            if (i % lompat === 0) el('text', { x: x(i), y: h - 5, 'text-anchor': 'middle' }, svg, t);
+        label.forEach(function (teks, i) {
+            if (i % lompat === 0) el('text', { x: x(i), y: h - 5, 'text-anchor': 'middle' }, svg, teks);
         });
 
         seri.forEach(function (deret) {
@@ -117,13 +153,12 @@
         });
 
         var lebar = (kanan - kiri) / n;
-        label.forEach(function (t, i) {
-            var teks = t + '\n' + seri.map(function (d) { return d.nama + ': ' + rp(d.nilai[i]); }).join('\n');
-            el('rect', { x: x(i) - lebar / 2, y: atas, width: lebar, height: bawah - atas, fill: 'transparent', 'data-tip': teks }, svg);
+        label.forEach(function (teks, i) {
+            var isiTip = teks + '\n' + seri.map(function (d) { return d.nama + ': ' + rp(d.nilai[i]); }).join('\n');
+            el('rect', { x: x(i) - lebar / 2, y: atas, width: lebar, height: bawah - atas, fill: 'transparent', 'data-tip': isiTip }, svg);
         });
     }
 
-    var t = data.tren;
     grafik('cTren', function (svg, w, h) {
         garis(svg, w, h, t.label, [
             { nama: 'Omzet', warna: BIRU, nilai: t.omzet },
@@ -138,84 +173,33 @@
         ], true);
     }, [['Uang masuk', BIRU], ['Uang keluar', ORANYE]]);
 
-    /* Waterfall: omzet dikurangi HPP dan biaya. */
-    grafik('cWaterfall', function (svg, w, h) {
-        var f = data.waterfall;
+    /* Laba rugi: batang tegak, semua mulai dari nol. Persen dihitung dari omzet. */
+    grafik('cLabaRugi', function (svg, w, h) {
+        var f = data.labaRugi;
+        if (!(f.omzet > 0)) return;
         var batang = [
-            ['Omzet', 0, f.omzet, BIRU, f.omzet],
-            ['HPP', f.laba_kotor, f.omzet, ORANYE, -f.hpp],
-            ['Laba kotor', 0, f.laba_kotor, HIJAU, f.laba_kotor],
-            ['Biaya', f.laba_operasional, f.laba_kotor, ORANYE, -f.biaya],
-            ['Laba operasional', Math.min(0, f.laba_operasional), Math.max(0, f.laba_operasional), HIJAU, f.laba_operasional]
+            ['Omzet', f.omzet, BIRU],
+            ['HPP', f.hpp, ORANYE],
+            ['Laba kotor', f.laba_kotor, HIJAU],
+            ['Biaya', f.biaya, ORANYE],
+            ['Laba operasional', f.laba_operasional, HIJAU]
         ];
-        var kiri = 56, kanan = w - 6, atas = 18, bawah = h - 22;
-        var s = skala(Math.min(0, f.laba_operasional), Math.max(f.omzet, 1));
+        var kiri = 52, kanan = w - 6, atas = 34, bawah = h - 22;
+        var s = skala(Math.min(0, f.laba_operasional), f.omzet);
         var y = function (v) { return bawah - (v - s.min) / (s.maks - s.min) * (bawah - atas); };
         sumbuY(svg, s, y, kiri, kanan);
-        var slot = (kanan - kiri) / batang.length, lebar = Math.min(56, slot * .62);
+        var slot = (kanan - kiri) / batang.length, lebar = Math.min(48, slot * .55);
         batang.forEach(function (b, i) {
-            var cx = kiri + slot * i + slot / 2;
-            el('rect', { x: cx - lebar / 2, y: y(b[2]), width: lebar, height: Math.max(2, y(b[1]) - y(b[2])), rx: 3, fill: b[3], 'data-tip': b[0] + ': ' + rp(b[4]) }, svg);
-            el('text', { x: cx, y: y(b[2]) - 5, 'text-anchor': 'middle', 'class': 'kuat' }, svg, ringkas(b[4]));
+            var cx = kiri + slot * i + slot / 2, puncak = Math.min(y(b[1]), y(0));
+            el('rect', {
+                x: cx - lebar / 2, y: puncak, width: lebar, height: Math.max(2, Math.abs(y(0) - y(b[1]))), rx: 4, fill: b[2],
+                'data-tip': b[0] + ': ' + rp(b[1]) + '\n' + persen(b[1] / f.omzet) + ' dari omzet'
+            }, svg);
+            el('text', { x: cx, y: puncak - 19, 'text-anchor': 'middle', 'class': 'kuat' }, svg, ringkas(b[1]));
+            el('text', { x: cx, y: puncak - 6, 'text-anchor': 'middle' }, svg, persen(b[1] / f.omzet));
             el('text', { x: cx, y: h - 5, 'text-anchor': 'middle' }, svg, b[0]);
         });
-    });
-
-    /* Treemap kategori lalu produk. Luas = omzet, warna = margin. */
-    function bagi(isi, x, y, w, h, hasil) {
-        if (isi.length === 1) { hasil.push([isi[0], x, y, w, h]); return; }
-        var total = isi.reduce(function (a, b) { return a + b.omzet; }, 0);
-        var jalan = 0, i = 0;
-        while (i < isi.length - 1 && jalan + isi[i].omzet / 2 < total / 2) jalan += isi[i++].omzet;
-        if (i === 0) jalan = isi[i++].omzet;
-        var p = jalan / total;
-        if (w >= h) {
-            bagi(isi.slice(0, i), x, y, w * p, h, hasil);
-            bagi(isi.slice(i), x + w * p, y, w * (1 - p), h, hasil);
-        } else {
-            bagi(isi.slice(0, i), x, y, w, h * p, hasil);
-            bagi(isi.slice(i), x, y + h * p, w, h * (1 - p), hasil);
-        }
-    }
-
-    if (data.treemap.length) {
-        var margin = [];
-        data.treemap.forEach(function (k) { k.produk.forEach(function (p) { margin.push(p.margin); }); });
-        var mMin = Math.min.apply(null, margin), mMaks = Math.max.apply(null, margin);
-        var warnaMargin = function (m) {
-            var a = mMaks > mMin ? (m - mMin) / (mMaks - mMin) : .5;
-            var awal = [205, 226, 251], akhir = [24, 79, 149];
-            return 'rgb(' + awal.map(function (c, i) { return Math.round(c + (akhir[i] - c) * a); }).join(',') + ')';
-        };
-
-        grafik('cTreemap', function (svg, w, h) {
-            var kategori = [];
-            bagi(data.treemap, 0, 0, w, h, kategori);
-            kategori.forEach(function (k) {
-                var kat = k[0], x = k[1], y = k[2], lw = k[3], lh = k[4];
-                var produk = [];
-                bagi(kat.produk, x + 2, y + 18, Math.max(1, lw - 4), Math.max(1, lh - 20), produk);
-                var grup = el('g', { cursor: 'pointer' }, svg);
-                grup.addEventListener('click', function () {
-                    window.location = data.urlKategori.replace('__KAT__', encodeURIComponent(kat.nama)) + '#ukuran';
-                });
-                el('rect', { x: x + 1, y: y + 1, width: Math.max(0, lw - 2), height: Math.max(0, lh - 2), rx: 4, fill: '#eee9e1' }, grup);
-                if (lw > 60) el('text', { x: x + 6, y: y + 13, 'class': 'kuat' }, grup, kat.nama + (lw > 150 ? ' · ' + ringkas(kat.omzet) : ''));
-                produk.forEach(function (p) {
-                    var d = p[0], pw = Math.max(0, p[3] - 2), ph = Math.max(0, p[4] - 2);
-                    el('rect', {
-                        x: p[1] + 1, y: p[2] + 1, width: pw, height: ph, rx: 3, fill: warnaMargin(d.margin),
-                        'data-tip': d.nama + '\nKategori: ' + kat.nama + '\nOmzet: ' + rp(d.omzet) + '\nMargin: ' + persen(d.margin)
-                    }, grup);
-                    var muat = Math.floor((pw - 8) / 6.2);
-                    if (muat >= 7 && ph > 20) {
-                        var nama = d.nama.length > muat ? d.nama.slice(0, muat - 1) + '…' : d.nama;
-                        el('text', { x: p[1] + 5, y: p[2] + 15, 'class': (d.margin - mMin) / ((mMaks - mMin) || 1) > .45 ? 'putih' : '', 'pointer-events': 'none' }, grup, nama);
-                    }
-                });
-            });
-        }, [['Margin ' + persen(mMin), warnaMargin(mMin)], ['Margin ' + persen(mMaks), warnaMargin(mMaks)]]);
-    }
+    }, [['Pendapatan', BIRU], ['Pengurang', ORANYE], ['Laba', HIJAU]]);
 
     /* Pie dan donat. */
     function juring(svg, cx, cy, r0, r1, a0, a1, warna, teks) {
@@ -248,10 +232,8 @@
                 juring(svg, cx, cy, r * .6, r, a, b, d.warna, d.nama + '\n' + rp(d.nilai) + ' (' + persen(d.nilai / total) + ')');
                 a = b;
             });
-            if (tengah) {
-                el('text', { x: cx, y: cy, 'text-anchor': 'middle', 'class': 'kuat' }, svg, ringkas(total));
-                el('text', { x: cx, y: cy + 14, 'text-anchor': 'middle' }, svg, tengah);
-            }
+            el('text', { x: cx, y: cy, 'text-anchor': 'middle', 'class': 'kuat' }, svg, ringkas(total));
+            el('text', { x: cx, y: cy + 14, 'text-anchor': 'middle' }, svg, tengah);
             keterangan(svg, cx + r + 22, Math.max(14, cy - isi.length * 17 + 8), isi.map(function (d) {
                 return [d.warna, d.nama, ringkas(d.nilai) + ' · ' + persen(d.nilai / total)];
             }));
@@ -264,11 +246,26 @@
 
     var urutanBiaya = { Tetap: 0, Variabel: 0 };
     var nada = { Tetap: ['#184f95', '#6da7ec'], Variabel: ['#b84a1d', '#eb6834', '#f4a27c', '#f9cdb8'] };
-    donat('cBiaya', data.biaya.map(function (b) {
+    var isiBiaya = data.biaya.map(function (b) {
         var daftarNada = nada[b.kelompok] || nada.Variabel;
         var i = urutanBiaya[b.kelompok]++ || 0;
         return { nama: b.nama + ' (' + b.kelompok.toLowerCase() + ')', nilai: b.nilai, warna: daftarNada[Math.min(i, daftarNada.length - 1)] };
-    }), 'biaya');
+    });
+    grafik('cBiaya', function (svg, w, h) {
+        var total = isiBiaya.reduce(function (a, b) { return a + b.nilai; }, 0);
+        if (!total) return;
+        var r = Math.min(h / 2 - 6, w * .26), cx = r + 8, cy = h / 2, a = 0;
+        isiBiaya.forEach(function (d) {
+            var b = a + d.nilai / total * Math.PI * 2;
+            juring(svg, cx, cy, r * .6, r, a, b, d.warna, d.nama + '\n' + rp(d.nilai) + ' (' + persen(d.nilai / total) + ')');
+            a = b;
+        });
+        el('text', { x: cx, y: cy, 'text-anchor': 'middle', 'class': 'kuat' }, svg, ringkas(total));
+        el('text', { x: cx, y: cy + 14, 'text-anchor': 'middle' }, svg, 'biaya');
+        keterangan(svg, cx + r + 22, Math.max(14, cy - isiBiaya.length * 17 + 8), isiBiaya.map(function (d) {
+            return [d.warna, d.nama, ringkas(d.nilai) + ' · ' + persen(d.nilai / total)];
+        }));
+    });
 
     grafik('cKanal', function (svg, w, h) {
         var total = data.kanal.reduce(function (a, b) { return a + b.omzet; }, 0);
@@ -287,7 +284,9 @@
                 var b = dalam + d.omzet / total * Math.PI * 2;
                 var isiWarna = warna[nama][Math.min(i + 1, 2)];
                 juring(svg, cx, cy, r * .62, r, dalam, b, isiWarna, nama + ' - ' + d.metode + '\n' + rp(d.omzet) + ' (' + persen(d.omzet / total) + ')');
-                baris.push([isiWarna, nama + ' · ' + d.metode, ringkas(d.omzet) + ' · ' + persen(d.omzet / total)]);
+                // Kanal dengan satu cara bayar tidak perlu diulang di keterangan.
+                if (kanal[nama].length > 1) baris.push([isiWarna, nama + ' - ' + d.metode, ringkas(d.omzet) + ' · ' + persen(d.omzet / total)]);
+                else baris[baris.length - 1][1] = nama + ' (semua ' + d.metode + ')';
                 dalam = b;
             });
             a = akhir;
@@ -295,18 +294,31 @@
         keterangan(svg, cx + r + 22, Math.max(12, cy - baris.length * 17 + 8), baris);
     });
 
-    /* Batang mendatar pembelian per supplier. */
+    /* Kolom tegak pembelian per supplier. */
     grafik('cSupplier', function (svg, w, h) {
         var isi = data.supplier;
         if (!isi.length) return;
-        var maks = isi[0].nilai || 1, tinggi = h / isi.length;
-        var kiri = Math.min(210, w * .42), lebar = w - kiri - 62;
+        var kiri = 44, kanan = w - 4, atas = 20, bawah = h - 50;
+        var s = skala(0, isi[0].nilai);
+        var y = function (v) { return bawah - v / s.maks * (bawah - atas); };
+        sumbuY(svg, s, y, kiri, kanan);
+        var slot = (kanan - kiri) / isi.length, lebar = Math.min(44, slot * .6);
         isi.forEach(function (d, i) {
-            var y = i * tinggi, p = d.nilai / maks * lebar;
-            el('text', { x: kiri - 8, y: y + tinggi / 2, 'text-anchor': 'end', 'class': 'kuat' }, svg, d.nama);
-            el('text', { x: kiri - 8, y: y + tinggi / 2 + 13, 'text-anchor': 'end' }, svg, d.kota);
-            el('rect', { x: kiri, y: y + tinggi / 2 - 8, width: p, height: 18, rx: 4, fill: BIRU, 'data-tip': d.nama + ' (' + d.kota + ')\n' + rp(d.nilai) }, svg);
-            el('text', { x: kiri + p + 6, y: y + tinggi / 2 + 5 }, svg, ringkas(d.nilai));
+            // Nama supplier dipecah per kata supaya tidak menabrak kolom sebelahnya.
+            var cx = kiri + slot * i + slot / 2, muat = Math.max(6, Math.floor(slot / 6)), barisNama = [''];
+            d.nama.split(' ').forEach(function (kata) {
+                var akhir = barisNama.length - 1;
+                if (barisNama[akhir] && (barisNama[akhir] + ' ' + kata).length > muat) barisNama.push(kata);
+                else barisNama[akhir] = (barisNama[akhir] + ' ' + kata).trim();
+            });
+            el('rect', {
+                x: cx - lebar / 2, y: y(d.nilai), width: lebar, height: bawah - y(d.nilai), rx: 4, fill: BIRU,
+                'data-tip': d.nama + ' (' + d.kota + ')\n' + rp(d.nilai)
+            }, svg);
+            el('text', { x: cx, y: y(d.nilai) - 6, 'text-anchor': 'middle', 'class': 'kuat' }, svg, ringkas(d.nilai));
+            barisNama.slice(0, 3).forEach(function (teks, j) {
+                el('text', { x: cx, y: bawah + 15 + j * 12, 'text-anchor': 'middle' }, svg, teks);
+            });
         });
     });
 
@@ -317,7 +329,7 @@
         var ux = isi.map(function (d) { return d.p.uplift; }), uy = isi.map(function (d) { return d.p.margin; });
         var sx = skala(Math.min.apply(null, ux.concat(0)), Math.max.apply(null, ux.concat(0)));
         var sy = skala(Math.max(0, Math.min.apply(null, uy) - .05), Math.max.apply(null, uy) + .05);
-        var kiri = 44, kanan = w - 14, atas = 14, bawah = h - 36;
+        var kiri = 44, kanan = w - 14, atas = 24, bawah = h - 36;
         var x = function (v) { return kiri + (v - sx.min) / (sx.maks - sx.min) * (kanan - kiri); };
         var y = function (v) { return bawah - (v - sy.min) / (sy.maks - sy.min) * (bawah - atas); };
         sy.tanda.forEach(function (v) {
@@ -327,9 +339,9 @@
         sx.tanda.forEach(function (v) {
             el('text', { x: x(v), y: bawah + 15, 'text-anchor': 'middle' }, svg, Math.round(v * 100) + '%');
         });
-        el('line', { x1: x(0), x2: x(0), y1: atas, y2: bawah, stroke: '#8a867f', 'stroke-dasharray': '4 3' }, svg);
+        el('line', { x1: x(0), x2: x(0), y1: atas, y2: bawah, stroke: ABU, 'stroke-dasharray': '4 3' }, svg);
         el('text', { x: (kiri + kanan) / 2, y: h - 4, 'text-anchor': 'middle' }, svg, 'Uplift penjualan →');
-        el('text', { x: 2, y: 8 }, svg, 'Margin');
+        el('text', { x: 2, y: 10 }, svg, 'Margin');
 
         var maksDiskon = Math.max.apply(null, isi.map(function (d) { return d.p.diskon; })) || 1;
         isi.slice().sort(function (a, b) { return b.p.diskon - a.p.diskon; }).forEach(function (d) {

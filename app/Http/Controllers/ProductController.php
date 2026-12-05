@@ -53,9 +53,18 @@ class ProductController extends Controller
             ->orderBy('p.nama_produk')
             ->get();
 
+        $stokMenipis = DB::table('varian_produk as v')
+            ->join('produk as p', 'v.id_produk', '=', 'p.id_produk')
+            ->where('p.status_produk', 'AKTIF')
+            ->whereColumn('v.stok', '<=', 'v.stok_minimum')
+            ->select('p.id_produk', 'p.nama_produk', 'v.ukuran', 'v.warna', 'v.stok', 'v.stok_minimum')
+            ->orderBy('v.stok')
+            ->orderBy('p.nama_produk')
+            ->get();
+
         return view(
             'admin.products.index',
-            compact('products')
+            compact('products', 'stokMenipis')
         );
     }
 

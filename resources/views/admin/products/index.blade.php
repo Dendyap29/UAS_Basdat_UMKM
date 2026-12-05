@@ -16,6 +16,28 @@
         </a>
     </div>
 
+    @if($stokMenipis->isNotEmpty())
+        <div class="card" style="margin-bottom:15px">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                <h3 style="margin:0">Stok perlu dibeli ulang ({{ $stokMenipis->count() }} varian)</h3>
+                <a class="btn sm" href="{{ route('admin.purchases.create') }}">Buat pembelian</a>
+            </div>
+            <div class="table-wrap" style="max-height:260px; overflow:auto; margin-top:10px;">
+                <table>
+                    <tr><th>Produk</th><th>Varian</th><th>Stok</th><th>Minimum</th></tr>
+                    @foreach($stokMenipis as $v)
+                        <tr>
+                            <td><a href="{{ route('admin.variants.index', $v->id_produk) }}">{{ $v->nama_produk }}</a></td>
+                            <td>{{ $v->ukuran }} / {{ ucfirst($v->warna) }}</td>
+                            <td><span class="badge bad">{{ $v->stok == 0 ? 'Habis' : $v->stok }}</span></td>
+                            <td>{{ $v->stok_minimum }}</td>
+                        </tr>
+                    @endforeach
+                </table>
+            </div>
+        </div>
+    @endif
+
     <form method="GET" class="card" style="margin-bottom:15px">
         <input
             name="q"

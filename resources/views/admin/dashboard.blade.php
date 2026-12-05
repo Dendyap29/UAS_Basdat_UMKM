@@ -18,7 +18,7 @@
     <div>
         <h1>Dashboard</h1>
         @if($siap)
-            <p class="muted">{{ $labelPeriode }} · {{ $filter['kanal'] ?? 'Semua kanal' }} · data penjualan sampai {{ $dataSampai }}</p>
+            <p class="muted">{{ $labelPeriode }} · {{ $filter['kanal'] ?? 'Semua kanal' }}</p>
         @endif
     </div>
 </div>
@@ -30,6 +30,12 @@
         <p class="muted">Jalankan job Pentaho <code>ETL/job_etl_umkm_dw.kjb</code>, lalu muat ulang halaman ini.</p>
     </div>
 @else
+    @php
+        // Pembelian dan biaya tidak punya kanal, jadi kartunya tetap semua kanal.
+        $chipSemua = $filter['kanal'] ? '<span class="db-chip">semua kanal</span>' : '';
+        $satuan = ['bulan' => 'per bulan', 'kuartal' => 'per kuartal', 'tanggal' => 'per hari'][$tren['level']];
+    @endphp
+
     <div class="db-toolbar">
         <form method="GET" class="db-filter">
             <label>Periode
@@ -52,29 +58,28 @@
                     @endforeach
                 </select>
             </label>
+            @if($filter['kat'])<input type="hidden" name="kat" value="{{ $filter['kat'] }}">@endif
             <noscript><button class="btn sm">Terapkan</button></noscript>
             <a class="btn sm light" href="{{ route('admin.dashboard') }}">Reset</a>
         </form>
         <nav class="db-nav">
-            <a href="#kinerja">1. Kinerja</a>
-            <a href="#produk">2. Produk</a>
-            <a href="#pelanggan">3. Pelanggan</a>
-            <a href="#promo">4. Promo</a>
-            <a href="#pengeluaran">5. Pengeluaran</a>
-            <a href="#tindakan">6. Stok</a>
+            <a href="#kinerja">Penjualan</a>
+            <a href="#produk">Produk</a>
+            <a href="#pelanggan">Pelanggan</a>
+            <a href="#promo">Promo</a>
+            <a href="#pengeluaran">Pengeluaran</a>
         </nav>
     </div>
 
-    {{-- Ringkasan --}}
     <div class="db-kpi">
         @foreach([
-            'omzet' => ['Omzet', $rp($kpi['omzet']), 'Uang diterima dari pesanan selesai'],
-            'laba_kotor' => ['Laba kotor', $rp($kpi['laba_kotor']), 'Margin '.$persen($kpi['margin'])],
-            'laba_operasional' => ['Laba operasional', $rp($kpi['laba_operasional']), 'Laba kotor − biaya'.($filter['kanal'] ? ' (semua kanal)' : '')],
-            'transaksi' => ['Transaksi', $angka($kpi['transaksi']), 'Jumlah nota'],
-            'aov' => ['Rata-rata per transaksi', $rp($kpi['aov']), 'Omzet ÷ transaksi'],
-            'unit' => ['Unit terjual', $angka($kpi['unit']), 'Potong pakaian'],
-        ] as $nama => [$judul, $nilai, $ket])
+            'omzet' => ['Omzet', $rp($kpi['omzet']), 'pesanan selesai', 'omzet'],
+            'laba_kotor' => ['Laba kotor', $rp($kpi['laba_kotor']), 'margin '.$persen($kpi['margin']), 'laba'],
+            'laba_operasional' => ['Laba operasional', $rp($kpi['laba_operasional']), 'laba kotor - biaya'.($filter['kanal'] ? ' (semua kanal)' : ''), 'laba_operasional'],
+            'transaksi' => ['Transaksi', $angka($kpi['transaksi']), 'jumlah nota', 'trx'],
+            'aov' => ['Rata-rata per nota', $rp($kpi['aov']), 'omzet / transaksi', 'aov'],
+            'unit' => ['Unit terjual', $angka($kpi['unit']), 'pcs', 'unit'],
+        ] as $nama => [$judul, $nilai, $ket, $seri])
             <div class="card db-stat">
                 <span>{{ $judul }}</span>
                 <strong>{{ $nilai }}</strong>
@@ -84,17 +89,18 @@
                         {{ $banding[$nama] >= 0 ? '▲' : '▼' }} {{ $persen(abs($banding[$nama])) }} dari periode sebelumnya
                     </small>
                 @endif
+                <div class="db-spark" data-seri="{{ $seri }}"></div>
             </div>
         @endforeach
     </div>
 
-    {{-- 1. Kinerja --}}
+    {{-- 1. Penjualan --}}
     <section id="kinerja">
-        <h2><b>1</b> Apakah usaha tumbuh dan menghasilkan uang?</h2>
+        <h2><b>1</b> Penjualan</h2>
 
         <div class="card">
             <div class="db-card-head">
-                <h3>Tren omzet dan laba kotor</h3>
+                <h3>Omzet dan laba kotor {{ $satuan }}</h3>
                 @if($tren['level'] !== 'tanggal')
                     <div class="db-toggle">
                         <a class="{{ $tren['level'] === 'bulan' ? 'on' : '' }}" href="{{ $url(['level' => 'bulan'], '#kinerja') }}">Bulanan</a>
@@ -102,24 +108,21 @@
                     </div>
                 @endif
             </div>
-            @php $iMaks = $tren['omzet'] ? array_search(max($tren['omzet']), $tren['omzet']) : 0; @endphp
-            <p class="db-insight">Omzet tertinggi pada {{ $tren['label'][$iMaks] }}: {{ $rp($tren['omzet'][$iMaks]) }}.</p>
             <div class="chart" id="cTren"></div>
         </div>
 
         <div class="db-grid">
             <div class="card">
-                <h3>Dari omzet ke laba operasional</h3>
-                <p class="db-insight">Dari tiap Rp100 omzet, tersisa Rp{{ $waterfall['omzet'] > 0 ? round($waterfall['laba_operasional'] / $waterfall['omzet'] * 100) : 0 }} sebagai laba operasional.@if($filter['kanal']) <em>Semua kanal.</em>@endif</p>
-                <div class="chart" id="cWaterfall"></div>
+                <h3>Laba rugi {!! $chipSemua !!}</h3>
+                <p class="db-insight">Persen dihitung dari omzet.</p>
+                <div class="chart" id="cLabaRugi"></div>
             </div>
             <div class="card">
-                <h3>Uang masuk dan keluar</h3>
-                @php $sisa = $arus['masuk'] - $arus['pembelian'] - $arus['biaya']; @endphp
-                <p class="db-insight">Masuk {{ $juta($arus['masuk']) }}, keluar {{ $juta($arus['pembelian'] + $arus['biaya']) }} (selisih {{ $juta($sisa) }}). Keluar = pembelian barang + biaya.@if($filter['kanal']) <em>Semua kanal.</em>@endif</p>
+                <h3>Uang masuk dan keluar {!! $chipSemua !!}</h3>
+                <p class="db-insight">Uang keluar = pembelian barang + biaya operasional.</p>
                 <div class="chart" id="cArus"></div>
                 @if($tren['keluar'] && $tren['keluar'][0] > $tren['masuk'][0] && str_starts_with($tren['label'][0], 'Des 25'))
-                    <p class="db-note">Des 2025 defisit karena pembelian stok awal toko.</p>
+                    <p class="db-note">Des 2025 minus karena pembelian stok awal.</p>
                 @endif
             </div>
         </div>
@@ -127,41 +130,13 @@
 
     {{-- 2. Produk --}}
     <section id="produk">
-        <h2><b>2</b> Apa yang laku?</h2>
-
-        <div class="card">
-            <h3>Kategori dan produk</h3>
-            @if($treemap)
-                <p class="db-insight">{{ $treemap[0]['nama'] }} penyumbang omzet terbesar ({{ $rp($treemap[0]['omzet']) }}). Klik kotak kategori untuk melihat ukuran dan warnanya.</p>
-            @else
-                <p class="db-insight">Tidak ada penjualan pada pilihan ini.</p>
-            @endif
-            <div class="chart tall" id="cTreemap"></div>
-        </div>
+        <h2><b>2</b> Produk</h2>
 
         <div class="db-grid wide-left">
-            <div class="card">
-                <h3>10 produk dengan omzet terbesar</h3>
-                <p class="db-insight">Sell-through = unit terjual ÷ unit dibeli pada periode yang sama (semua kanal). Di atas 100% berarti menjual stok lama.</p>
-                <div class="table-wrap">
-                    <table class="db-table">
-                        <tr><th>Produk</th><th class="n">Unit</th><th class="n">Omzet</th><th class="n">Margin</th><th class="n">Sell-through</th></tr>
-                        @foreach($topProduk as $p)
-                            <tr>
-                                <td>{{ $p['nama'] }}<small>{{ $p['kategori'] }}</small></td>
-                                <td class="n">{{ $angka($p['unit']) }}</td>
-                                <td class="n">{{ $rp($p['omzet']) }}</td>
-                                <td class="n">{{ $persen($p['margin']) }}</td>
-                                <td class="n">{{ $persen($p['sell_through'], 0) }}</td>
-                            </tr>
-                        @endforeach
-                    </table>
-                </div>
-            </div>
-            <div class="card" id="ukuran">
+            <div class="card" id="kategori">
                 <div class="db-card-head">
-                    <h3>Unit terjual: ukuran × warna</h3>
-                    <form method="GET" action="{{ route('admin.dashboard') }}#ukuran">
+                    <h3>{{ $filter['kat'] ? 'Produk '.$filter['kat'] : '10 produk terlaris' }}</h3>
+                    <form method="GET" action="{{ route('admin.dashboard') }}#kategori">
                         @foreach(['periode' => $filter['periode'], 'kanal' => $filter['kanal']] as $nama => $isi)
                             @if($isi)<input type="hidden" name="{{ $nama }}" value="{{ $isi }}">@endif
                         @endforeach
@@ -173,59 +148,98 @@
                         </select>
                     </form>
                 </div>
-                <p class="db-insight">Makin gelap makin laris. Dasar untuk memilih ukuran dan warna saat restok.</p>
+                @if($topProduk)
+                    @php $maksProduk = $topProduk[0]['omzet'] ?: 1; @endphp
+                    <div class="table-wrap">
+                        <table class="db-table db-rank">
+                            <tr><th>#</th><th>Produk</th><th>Omzet</th><th class="n">Unit</th><th class="n">Sell-through</th></tr>
+                            @foreach($topProduk as $p)
+                                <tr>
+                                    <td class="db-no">{{ $loop->iteration }}</td>
+                                    <td>{{ $p['nama'] }}<small>{{ $p['kategori'] }} · margin {{ $persen($p['margin']) }}</small></td>
+                                    <td class="db-bar-cell">
+                                        <span class="db-bar"><i style="width: {{ round($p['omzet'] / $maksProduk * 100, 1) }}%"></i></span>
+                                        <span>{{ $juta($p['omzet']) }}</span>
+                                    </td>
+                                    <td class="n">{{ $angka($p['unit']) }}</td>
+                                    <td class="n">{{ $p['sell_through'] === null ? '–' : $persen($p['sell_through'], 0) }}</td>
+                                </tr>
+                            @endforeach
+                        </table>
+                    </div>
+                    <p class="db-note">Sell-through = unit terjual / unit dibeli pada periode yang sama.</p>
+                @else
+                    <p class="db-insight">Belum ada penjualan.</p>
+                @endif
+            </div>
+            <div class="card" id="ukuran">
+                <h3>Unit terjual per ukuran dan warna{{ $filter['kat'] ? ' ('.$filter['kat'].')' : '' }}</h3>
+                @php
+                    $warnaAsli = ['hitam' => '#1d1d1b', 'putih' => '#ffffff', 'abu-abu' => '#9b9b98', 'navy' => '#1f2f5c', 'khaki' => '#c3b091', 'olive' => '#6b7a36'];
+                    $perUkuran = collect($heatUkuran['nilai'])->map(fn ($w) => array_sum($w))->sortDesc();
+                    $perWarna = collect($heatUkuran['warna'])->mapWithKeys(fn ($w) => [$w => collect($heatUkuran['nilai'])->sum(fn ($isi) => $isi[$w] ?? 0)])->sortDesc();
+                    $totalUnit = max(1, $perUkuran->sum());
+                @endphp
                 <div class="table-wrap">
-                    <table class="db-heat">
-                        <tr><th></th>@foreach($heatUkuran['warna'] as $w)<th>{{ ucfirst($w) }}</th>@endforeach</tr>
+                    <table class="db-heat db-heat-besar">
+                        <tr>
+                            <th></th>
+                            @foreach($heatUkuran['warna'] as $w)
+                                <th><i class="db-dot" style="background: {{ $warnaAsli[$w] ?? '#ccc' }}"></i>{{ str_replace('-', '‑', ucfirst($w)) }}</th>
+                            @endforeach
+                        </tr>
                         @foreach($heatUkuran['ukuran'] as $u)
                             <tr>
                                 <th>{{ $u }}</th>
                                 @foreach($heatUkuran['warna'] as $w)
                                     @php $v = $heatUkuran['nilai'][$u][$w] ?? 0; $a = $heatUkuran['maks'] ? $v / $heatUkuran['maks'] : 0; @endphp
-                                    <td style="background:rgba(42,120,214,{{ round($a * 0.9, 3) }});color:{{ $a > 0.5 ? '#fff' : '#1d1d1b' }}">{{ $angka($v) }}</td>
+                                    <td title="{{ $u }} {{ $w }}: {{ $angka($v) }} unit" style="background:rgba(42,120,214,{{ round(0.06 + $a * 0.84, 3) }});color:{{ $a > 0.5 ? '#fff' : '#1d1d1b' }}">{{ $angka($v) }}</td>
                                 @endforeach
                             </tr>
                         @endforeach
                     </table>
                 </div>
+                @if($perUkuran->isNotEmpty())
+                    <div class="db-mini">
+                        <div>
+                            <span>Ukuran terlaris</span>
+                            <strong>{{ $perUkuran->keys()->first() }}</strong>
+                            <small>{{ $angka($perUkuran->first()) }} unit ({{ $persen($perUkuran->first() / $totalUnit, 0) }})</small>
+                        </div>
+                        <div>
+                            <span>Warna terlaris</span>
+                            <strong>{{ ucfirst($perWarna->keys()->first()) }}</strong>
+                            <small>{{ $angka($perWarna->first()) }} unit ({{ $persen($perWarna->first() / $totalUnit, 0) }})</small>
+                        </div>
+                    </div>
+                @endif
             </div>
         </div>
     </section>
 
     {{-- 3. Pelanggan --}}
     <section id="pelanggan">
-        <h2><b>3</b> Siapa yang membeli, lewat mana, dan kapan?</h2>
+        <h2><b>3</b> Pelanggan</h2>
 
         <div class="db-grid">
             <div class="card">
                 <h3>Omzet per kanal dan metode bayar</h3>
-                <p class="db-insight">Lingkar dalam = kanal, lingkar luar = metode bayar.</p>
+                <p class="db-insight">Lingkar dalam: kanal. Lingkar luar: metode bayar.</p>
                 <div class="chart" id="cKanal"></div>
             </div>
             <div class="card">
-                <h3>Member dan guest di toko (offline)</h3>
+                <h3>Member vs guest (offline)</h3>
                 @if($memberGuest)
-                    <p class="db-insight">
-                        Rata-rata per transaksi:
-                        @foreach($memberGuest as $m){{ $m['tipe'] }} {{ $rp($m['aov']) }}{{ $loop->last ? '.' : ', ' }}@endforeach
-                    </p>
+                    <p class="db-insight">Rata-rata per nota: @foreach($memberGuest as $m){{ strtolower($m['tipe']) }} {{ $rp($m['aov']) }}{{ $loop->last ? '.' : ', ' }}@endforeach</p>
                     <div class="chart" id="cMember"></div>
                 @else
-                    <p class="db-insight">Pembeli online selalu member, jadi perbandingan ini hanya untuk kanal offline.</p>
+                    <p class="db-insight">Pembeli online selalu member, jadi bagian ini hanya untuk kanal offline.</p>
                 @endif
             </div>
         </div>
 
         <div class="card">
-            <h3>Jumlah transaksi: hari × jam</h3>
-            <p class="db-insight">
-                @if($heatJam['puncak'])
-                    Paling ramai {{ $heatJam['puncak'] }} ({{ $angka($heatJam['maks']) }} transaksi).
-                    {{ $filter['kanal'] === 'Online' ? '' : 'Dasar untuk jadwal kasir.' }}
-                @else
-                    Tidak ada transaksi pada pilihan ini.
-                @endif
-            </p>
+            <h3>Jumlah transaksi per hari dan jam</h3>
             <div class="table-wrap">
                 <table class="db-heat">
                     <tr><th></th>@foreach($heatJam['jam'] as $j)<th>{{ $j }}</th>@endforeach</tr>
@@ -234,7 +248,7 @@
                             <th>{{ $namaHari }}</th>
                             @foreach($heatJam['jam'] as $j)
                                 @php $v = $heatJam['nilai'][$no][$j] ?? 0; $a = $heatJam['maks'] ? $v / $heatJam['maks'] : 0; @endphp
-                                <td title="{{ $namaHari }} {{ $j }}.00: {{ $v }} transaksi" style="background:rgba(42,120,214,{{ round($a * 0.9, 3) }});color:{{ $a > 0.5 ? '#fff' : '#1d1d1b' }}">{{ $v }}</td>
+                                <td title="{{ $namaHari }} {{ $j }}.00: {{ $v }} transaksi" style="background:rgba(42,120,214,{{ round(0.06 + $a * 0.84, 3) }});color:{{ $a > 0.5 ? '#fff' : '#1d1d1b' }}">{{ $v }}</td>
                             @endforeach
                         </tr>
                     @endforeach
@@ -245,25 +259,20 @@
 
     {{-- 4. Promo --}}
     <section id="promo">
-        <h2><b>4</b> Apakah promo berhasil?</h2>
+        <h2><b>4</b> Promo</h2>
 
         <div class="card">
-            <h3>Efek promo terhadap penjualan dan margin</h3>
+            <h3>Uplift dan margin tiap promo</h3>
             @if($promo['daftar'])
-                @php $positif = collect($promo['daftar'])->filter(fn ($p) => $p['uplift'] > 0)->count(); @endphp
-                <p class="db-insight">
-                    {{ $positif }} dari {{ count($promo['daftar']) }} promo menaikkan penjualan harian.
-                    Margin tanpa promo {{ $persen($promo['margin_normal']) }}. Ukuran lingkaran = total diskon yang diberikan.
-                </p>
                 <div class="db-grid wide-right">
                     <div class="chart tall" id="cPromo"></div>
                     <div class="table-wrap">
                         <table class="db-table">
-                            <tr><th>No</th><th>Promo</th><th class="n">Hari</th><th class="n">Uplift</th><th class="n">Margin</th><th class="n">Diskon diberikan</th></tr>
+                            <tr><th>No</th><th>Promo</th><th class="n">Hari</th><th class="n">Uplift</th><th class="n">Margin</th><th class="n">Total diskon</th></tr>
                             @foreach($promo['daftar'] as $p)
                                 <tr>
                                     <td>{{ $loop->iteration }}</td>
-                                    <td>{{ $p['nama'] }}<small>Diskon {{ $angka($p['persen']) }}%</small></td>
+                                    <td>{{ $p['nama'] }}<small>diskon {{ $angka($p['persen']) }}%</small></td>
                                     <td class="n">{{ $p['hari'] }}</td>
                                     <td class="n {{ $p['uplift'] === null ? '' : ($p['uplift'] >= 0 ? 'naik' : 'turun') }}">{{ $p['uplift'] === null ? '–' : ($p['uplift'] >= 0 ? '+' : '').$persen($p['uplift'], 0) }}</td>
                                     <td class="n">{{ $persen($p['margin']) }}</td>
@@ -273,78 +282,42 @@
                         </table>
                     </div>
                 </div>
-                <p class="db-note">Uplift = unit per hari saat promo ÷ unit per hari produk yang sama tanpa promo, dikurangi 100%.</p>
+                <p class="db-note">Uplift = rata-rata unit per hari saat promo dibanding hari tanpa promo (produk yang sama). Ukuran lingkaran = total diskon.</p>
             @else
-                <p class="db-insight">Tidak ada promo yang berjalan pada pilihan ini.</p>
+                <p class="db-insight">Tidak ada promo pada periode ini.</p>
             @endif
         </div>
     </section>
 
     {{-- 5. Pengeluaran --}}
     <section id="pengeluaran">
-        <h2><b>5</b> Uang keluar ke mana?</h2>
+        <h2><b>5</b> Pengeluaran</h2>
 
         <div class="db-grid">
             <div class="card">
-                <h3>Pembelian barang per supplier</h3>
-                <p class="db-insight">
-                    @if($supplier){{ $supplier[0]['nama'] }} memegang {{ $persen($supplier[0]['nilai'] / max(1, $arus['pembelian']), 0) }} dari total pembelian {{ $rp($arus['pembelian']) }}.@else Tidak ada pembelian pada periode ini.@endif
-                    @if($filter['kanal']) <em>Semua kanal.</em>@endif
-                </p>
+                <h3>Pembelian per supplier {!! $chipSemua !!}</h3>
+                @unless($supplier)<p class="db-insight">Tidak ada pembelian pada periode ini.</p>@endunless
                 <div class="chart" id="cSupplier"></div>
             </div>
             <div class="card">
-                <h3>Biaya operasional per jenis</h3>
-                @php $tetap = collect($jenisBiaya)->where('kelompok', 'Tetap')->sum('nilai'); @endphp
-                <p class="db-insight">
-                    Total {{ $rp($arus['biaya']) }}, {{ $arus['biaya'] > 0 ? $persen($tetap / $arus['biaya'], 0) : '0%' }} biaya tetap.
-                    @if($filter['kanal']) <em>Semua kanal.</em>@endif
-                </p>
+                <h3>Biaya operasional per jenis {!! $chipSemua !!}</h3>
                 <div class="chart" id="cBiaya"></div>
             </div>
         </div>
     </section>
 @endif
-
-    {{-- 6. Tindakan --}}
-    <section id="tindakan">
-        <h2><b>6</b> Stok apa yang perlu dibeli ulang?</h2>
-        <div class="card">
-            <p class="db-insight">Data stok saat ini dari aplikasi (bukan dari Data Warehouse).</p>
-            @if($stokMenipis->isEmpty())
-                <p class="muted">Semua stok masih di atas batas minimum.</p>
-            @else
-                <div class="table-wrap">
-                    <table class="db-table">
-                        <tr><th>Produk</th><th>Varian</th><th class="n">Stok</th><th class="n">Minimum</th></tr>
-                        @foreach($stokMenipis as $v)
-                            <tr>
-                                <td>{{ $v->nama_produk }}</td>
-                                <td>{{ $v->ukuran }} / {{ ucfirst($v->warna) }}</td>
-                                <td class="n"><span class="badge bad">{{ $v->stok == 0 ? 'Habis' : $v->stok }}</span></td>
-                                <td class="n">{{ $v->stok_minimum }}</td>
-                            </tr>
-                        @endforeach
-                    </table>
-                </div>
-                <p><a class="btn sm" href="{{ route('admin.purchases.create') }}">Buat pembelian</a></p>
-            @endif
-        </div>
-    </section>
 </div>
 
 @if($siap)
     @php
         $grafik = [
             'tren' => $tren,
-            'waterfall' => $waterfall,
-            'treemap' => $treemap,
+            'labaRugi' => $labaRugi,
             'kanal' => $kanalMetode,
-            'member' => $memberGuest,
             'promo' => $promo['daftar'],
+            'member' => $memberGuest,
             'supplier' => $supplier,
             'biaya' => $jenisBiaya,
-            'urlKategori' => request()->fullUrlWithQuery(['kat' => '__KAT__']),
         ];
     @endphp
     <script>

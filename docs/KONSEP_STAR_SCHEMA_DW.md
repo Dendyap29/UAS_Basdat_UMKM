@@ -111,7 +111,7 @@ Diskon poin dialokasikan proporsional ke tiap baris nota; sisa pembulatan dileta
 | **Kolom** | `produk_key`, `id_varian`, `id_produk`, `kategori`, `nama_produk`, `ukuran`, `warna` |
 | **Hierarki** | Kategori → Produk → Varian |
 | **Membentuk fakta** | F1, F2 (conformed) |
-| **Visual** | V4 treemap kategori → produk, V5 top 10 produk (+ sell-through dari F2), V6 heatmap ukuran × warna, V10 (produk promo) |
+| **Visual** | V4 pilihan kategori (drill-down) di V5, V5 top 10 produk (+ sell-through dari F2), V6 heatmap ukuran × warna, V10 (produk promo) |
 | **Tidak disimpan** | harga jual (fakta memakai harga transaksi) dan stok (data real-time di OLTP) |
 | **Kenapa kategori tidak dipisah** | Kategori adalah sifat barang. Memisahkannya hanya menambah join tanpa informasi baru (bentuk snowflake). |
 
@@ -227,8 +227,8 @@ Tipe pelanggan: online selalu Member (login dengan akun customer); offline Membe
 | KPI Unit | F1 | waktu | Σ qty |
 | V1 Tren omzet dan laba | F1 | waktu (tahun → kuartal → bulan) | Σ omzet, Σ laba_kotor |
 | V2 Uang masuk vs keluar | F1 + F2 + F3 | waktu (bulan) | masuk Σ omzet; keluar Σ nilai_pembelian + Σ nominal |
-| V3 Waterfall laba | F1 + F3 | waktu | Σ omzet → −Σ hpp → −Σ nominal |
-| V4 Treemap kategori → produk | F1 | produk | luas Σ omzet, warna margin |
+| V3 Batang tegak laba rugi (omzet, HPP, laba kotor, biaya, laba operasional) | F1 + F3 | waktu | Σ omzet, Σ hpp, Σ nominal; semua batang dari nol, persen dari omzet |
+| V4 Pilihan kategori | F1 | produk | slice kategori untuk V5 (semua produk kategori) dan V6 |
 | V5 Top 10 produk | F1 + F2 | produk | Σ omzet, Σ qty, margin; sell-through = Σ qty terjual ÷ Σ qty_beli (masing-masing diringkas per produk dulu) |
 | V6 Heatmap ukuran × warna | F1 | produk (slice kategori) | Σ qty |
 | V7 Pie kanal → metode | F1 | transaksi | Σ omzet |

@@ -30,7 +30,7 @@ class AnalyticsController extends Controller
 
     public function index(Request $request)
     {
-        $data = ['siap' => false, 'pesan' => null, 'stokMenipis' => $this->stokMenipis()];
+        $data = ['siap' => false, 'pesan' => null];
 
         try {
             foreach (['dim_waktu', 'dim_produk', 'dim_promo', 'dim_transaksi', 'dim_supplier',
@@ -81,7 +81,13 @@ class AnalyticsController extends Controller
         ];
 
         $tren = $this->tren($hari, $filter, $awal, $akhir);
-        $produk = $this->produk($awal, $akhir, $kanal);
+
+        // Kategori yang tidak ada di dim_produk diabaikan.
+        $kategoriList = $this->dw->table('dim_produk')->distinct()->orderBy('kategori')->pluck('kategori')->all();
+        if (! in_array($filter['kat'], $kategoriList, true)) {
+            $filter['kat'] = null;
+        }
+        $produk = $this->produk($awal, $akhir, $kanal, $filter['kat']);
 
         return [
             'filter' => $filter,
@@ -92,7 +98,7 @@ class AnalyticsController extends Controller
             'kpi' => $kpi,
             'banding' => $this->banding($waktu, $filter, $kpi),
             'tren' => $tren,
-            'waterfall' => [
+            'labaRugi' => [
                 'omzet' => $semuaKanal['omzet'],
                 'hpp' => $semuaKanal['hpp'],
                 'laba_kotor' => $semuaKanal['laba'],
@@ -100,9 +106,8 @@ class AnalyticsController extends Controller
                 'laba_operasional' => $semuaKanal['laba'] - $biaya,
             ],
             'arus' => ['masuk' => $semuaKanal['omzet'], 'pembelian' => $pembelian, 'biaya' => $biaya],
-            'treemap' => $produk['treemap'],
-            'topProduk' => $produk['top'],
-            'kategoriList' => $produk['kategori'],
+            'topProduk' => $produk,
+            'kategoriList' => $kategoriList,
             'heatUkuran' => $this->heatUkuranWarna($awal, $akhir, $kanal, $filter['kat']),
             'kanalMetode' => $this->kanalMetode($awal, $akhir, $kanal),
             'memberGuest' => $this->memberGuest($awal, $akhir, $kanal),
@@ -293,26 +298,33 @@ class AnalyticsController extends Controller
         }
 
         $kosong = array_fill_keys(array_keys($label), 0.0);
-        $jumlah = function (Builder $q, string $kolom) use ($ember, $kosong): array {
+        $jumlah = function (Builder $q, string $ekspresi) use ($ember, $kosong): array {
             $hasil = $kosong;
-            foreach ($q->select('f.tanggal_key')->selectRaw("SUM(f.{$kolom}) n")->groupBy('f.tanggal_key')->get() as $r) {
+            foreach ($q->select('f.tanggal_key')->selectRaw("{$ekspresi} n")->groupBy('f.tanggal_key')->get() as $r) {
                 $hasil[$ember[(int) $r->tanggal_key]] += (float) $r->n;
             }
 
             return array_values($hasil);
         };
 
-        $omzet = $jumlah($this->penjualan($awal, $akhir, $filter['kanal']), 'omzet');
-        $laba = $jumlah($this->penjualan($awal, $akhir, $filter['kanal']), 'laba_kotor');
-        $masuk = $filter['kanal'] ? $jumlah($this->penjualan($awal, $akhir, null), 'omzet') : $omzet;
-        $beli = $jumlah($this->pembelian($awal, $akhir), 'nilai_pembelian');
-        $ops = $jumlah($this->biaya($awal, $akhir), 'nominal');
+        $jual = fn (?string $k) => $this->penjualan($awal, $akhir, $k);
+        $omzet = $jumlah($jual($filter['kanal']), 'SUM(f.omzet)');
+        $laba = $jumlah($jual($filter['kanal']), 'SUM(f.laba_kotor)');
+        $trx = $jumlah($jual($filter['kanal']), 'COUNT(DISTINCT f.no_nota)');
+        $unit = $jumlah($jual($filter['kanal']), 'SUM(f.qty)');
+        $masuk = $filter['kanal'] ? $jumlah($jual(null), 'SUM(f.omzet)') : $omzet;
+        $labaSemua = $filter['kanal'] ? $jumlah($jual(null), 'SUM(f.laba_kotor)') : $laba;
+        $beli = $jumlah($this->pembelian($awal, $akhir), 'SUM(f.nilai_pembelian)');
+        $ops = $jumlah($this->biaya($awal, $akhir), 'SUM(f.nominal)');
 
         return [
             'level' => $level,
             'label' => array_values($label),
             'omzet' => $omzet,
             'laba' => $laba,
+            'trx' => array_map('intval', $trx),
+            'unit' => array_map('intval', $unit),
+            'laba_operasional' => array_map(fn ($a, $b) => $a - $b, $labaSemua, $ops),
             'masuk' => $masuk,
             'keluar' => array_map(fn ($a, $b) => $a + $b, $beli, $ops),
         ];
@@ -320,7 +332,7 @@ class AnalyticsController extends Controller
 
     // ------------------------------------------------------------------ 2. produk
 
-    private function produk(int $awal, int $akhir, ?string $kanal): array
+    private function produk(int $awal, int $akhir, ?string $kanal, ?string $kat): array
     {
         $baris = $this->penjualan($awal, $akhir, $kanal)
             ->join('dim_produk as p', 'p.produk_key', '=', 'f.produk_key')
@@ -337,18 +349,9 @@ class AnalyticsController extends Controller
             ->join('dim_produk as p', 'p.produk_key', '=', 'f.produk_key')
             ->select('p.id_produk')->selectRaw('SUM(f.qty_beli) unit')->groupBy('p.id_produk')->pluck('unit', 'id_produk');
 
-        $kategori = $baris->groupBy('kategori')->map(fn ($g, $nama) => [
-            'nama' => $nama,
-            'omzet' => (float) $g->sum('omzet'),
-            'margin' => $g->sum('omzet') > 0 ? $g->sum('laba') / $g->sum('omzet') : 0,
-            'produk' => $g->sortByDesc('omzet')->map(fn ($r) => [
-                'nama' => $r->nama_produk,
-                'omzet' => (float) $r->omzet,
-                'margin' => $r->omzet > 0 ? $r->laba / $r->omzet : 0,
-            ])->values()->all(),
-        ])->sortByDesc('omzet')->values();
-
-        $top = $baris->sortByDesc('omzet')->take(10)->map(fn ($r) => [
+        // Semua kategori: 10 produk teratas. Satu kategori dipilih (drill-down): semua produk kategori itu.
+        $top = $baris->when($kat, fn ($c) => $c->where('kategori', $kat), fn ($c) => $c->sortByDesc('omzet')->take(10))
+            ->sortByDesc('omzet')->map(fn ($r) => [
             'nama' => $r->nama_produk,
             'kategori' => $r->kategori,
             'unit' => (int) $r->unit,
@@ -357,11 +360,7 @@ class AnalyticsController extends Controller
             'sell_through' => ($dibeli[$r->id_produk] ?? 0) > 0 ? ($terjual[$r->id_produk] ?? 0) / $dibeli[$r->id_produk] : null,
         ])->values()->all();
 
-        return [
-            'treemap' => $kategori->all(),
-            'top' => $top,
-            'kategori' => $this->dw->table('dim_produk')->distinct()->orderBy('kategori')->pluck('kategori')->all(),
-        ];
+        return $top;
     }
 
     private function heatUkuranWarna(int $awal, int $akhir, ?string $kanal, ?string $kat): array
@@ -519,18 +518,5 @@ class AnalyticsController extends Controller
             ->groupBy('j.jenis_pengeluaran_key', 'j.nama_jenis', 'j.kelompok_biaya')
             ->orderBy('j.kelompok_biaya')->orderByDesc('nilai')->get()
             ->map(fn ($r) => ['nama' => $r->nama_jenis, 'kelompok' => $r->kelompok_biaya, 'nilai' => (float) $r->nilai])->all();
-    }
-
-    // ------------------------------------------------------------------ operasional (OLTP)
-
-    /** Stok adalah data berjalan, jadi dibaca langsung dari aplikasi, bukan dari DW. */
-    private function stokMenipis(): Collection
-    {
-        return DB::table('varian_produk as v')
-            ->join('produk as p', 'v.id_produk', '=', 'p.id_produk')
-            ->where('p.status_produk', 'AKTIF')
-            ->whereColumn('v.stok', '<=', 'v.stok_minimum')
-            ->select('p.nama_produk', 'v.ukuran', 'v.warna', 'v.stok', 'v.stok_minimum')
-            ->orderBy('v.stok')->orderBy('p.nama_produk')->limit(8)->get();
     }
 }

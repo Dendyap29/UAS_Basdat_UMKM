@@ -24,7 +24,7 @@
 .db section h2 { display: flex; align-items: center; gap: 10px; font-size: 18px; margin: 0 0 12px; }
 .db section h2 b { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #222; color: #fff; font-size: 14px; }
 .db section > .card { margin-bottom: 14px; }
-#ukuran { scroll-margin-top: 140px; }
+#kategori, #ukuran { scroll-margin-top: 140px; }
 
 .db-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
 .db-grid.wide-left { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
@@ -57,6 +57,33 @@
 .db-heat { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: 11px; }
 .db-heat th { font-weight: 600; padding: 4px; text-align: center; background: none; }
 .db-heat td { text-align: center; padding: 7px 3px; border: 0; border-radius: 4px; }
+
+.db-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 10px; background: var(--soft); font-size: 11px; font-weight: 500; color: var(--muted); vertical-align: middle; }
+.chart text.besar { font-size: 15px; font-weight: 700; fill: #0b0b0b; }
+
+/* garis tren kecil di kartu */
+.db-stat { position: relative; }
+.db-spark { display: block; height: 34px; margin-top: 8px; }
+.db-spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* heatmap ukuran x warna + ringkasan */
+.db-heat-besar th .db-dot { display: block; margin: 0 auto 3px; }
+.db-heat-besar td { padding: 12px 3px; font-size: 12px; }
+.db-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.db-mini div { padding: 12px 14px; border-radius: 10px; background: var(--soft); }
+.db-mini span { display: block; font-size: 12px; color: var(--muted); }
+.db-mini strong { display: block; font-size: 20px; margin: 2px 0; }
+.db-mini small { font-size: 12px; color: var(--muted); }
+
+/* tabel peringkat produk */
+.db-rank td { vertical-align: middle; }
+.db-no { color: var(--muted); font-weight: 600; width: 22px; }
+.db-bar-cell { min-width: 150px; white-space: nowrap; }
+.db-bar { display: inline-block; width: calc(100% - 64px); height: 8px; border-radius: 4px; background: #eef2f8; vertical-align: middle; margin-right: 6px; }
+.db-bar i { display: block; height: 100%; border-radius: 4px; background: #2a78d6; }
+.db-bar-cell span:last-child { font-size: 12px; }
+
+.db-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; border: 1px solid #d8d3ca; }
 
 @media (max-width: 1100px) {
     .db-grid, .db-grid.wide-left, .db-grid.wide-right { grid-template-columns: minmax(0, 1fr); }
