@@ -112,6 +112,50 @@
                 display: none;
             }
         }
+
+        @media (max-width: 700px) {
+            .admin-app {
+                display: block;
+            }
+
+            .admin-side {
+                position: static;
+                width: auto;
+                padding: 12px 12px 8px;
+                border-right: 0;
+                border-bottom: 1px solid #e9e5df;
+            }
+
+            .admin-side .brand {
+                margin: 0 4px 8px;
+            }
+
+            .admin-nav {
+                display: flex;
+                gap: 4px;
+                overflow-x: auto;
+            }
+
+            .admin-nav a {
+                flex: none;
+                padding: 7px 10px;
+                font-size: 13px;
+            }
+
+            .admin-main {
+                width: 100%;
+                margin-left: 0;
+            }
+
+            .admin-topbar {
+                min-height: 56px;
+                padding: 8px 14px;
+            }
+
+            .admin-content {
+                padding: 14px;
+            }
+        }
     </style>
 </head>
 <body>

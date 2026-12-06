@@ -92,3 +92,10 @@
 @media (max-width: 800px) {
     .db-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (max-width: 700px) {
+    .db-toolbar { padding: 10px; }
+    .db-filter label { display: flex; align-items: center; width: 100%; }
+    .db select { flex: 1; min-width: 0; }
+    .db .card { overflow-x: auto; }
+    .db-stat strong { font-size: 18px; }
+}
