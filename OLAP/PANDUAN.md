@@ -22,6 +22,9 @@ Cek tanpa GUI: `cek_olap.bat` menjalankan kesembilan query lewat Mondrian, hasil
 | Biaya | fact_biaya_operasional | Waktu, Jenis Biaya | Biaya Operasional |
 | Keuangan (virtual) | gabungan | Waktu, Produk | Laba Operasional, Arus Kas, dan measure asal |
 
+Biaya operasional tidak punya produk. Karena itu Laba Operasional dan Arus Kas di cube Keuangan
+hanya diisi kalau Produk tidak dipilih (level Semua Produk). Per produk atau kategori nilainya kosong.
+
 ## Query
 
 | No | Operasi | Pertanyaan |

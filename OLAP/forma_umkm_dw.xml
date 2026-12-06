@@ -133,10 +133,10 @@
     <VirtualCubeMeasure cubeName="Pembelian" name="[Measures].[Unit Dibeli]"/>
     <VirtualCubeMeasure cubeName="Biaya" name="[Measures].[Biaya Operasional]"/>
     <CalculatedMember name="Laba Operasional" dimension="Measures" formatString="#,##0">
-      <Formula>[Measures].[Laba Kotor] - [Measures].[Biaya Operasional]</Formula>
+      <Formula>IIf([Produk].CurrentMember.Level.Ordinal = 0, [Measures].[Laba Kotor] - [Measures].[Biaya Operasional], NULL)</Formula>
     </CalculatedMember>
     <CalculatedMember name="Arus Kas" dimension="Measures" formatString="#,##0">
-      <Formula>[Measures].[Omzet] - [Measures].[Nilai Pembelian] - [Measures].[Biaya Operasional]</Formula>
+      <Formula>IIf([Produk].CurrentMember.Level.Ordinal = 0, [Measures].[Omzet] - [Measures].[Nilai Pembelian] - [Measures].[Biaya Operasional], NULL)</Formula>
     </CalculatedMember>
   </VirtualCube>
 

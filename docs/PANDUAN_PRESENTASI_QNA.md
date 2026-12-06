@@ -161,6 +161,9 @@ Kenapa laba operasional (Rp824,9 jt) jauh lebih besar dari sisa uang (Rp437,3 jt
 25. *Kenapa filter kanal tidak mengubah laba operasional dan pembelian?*
     Pembelian dan biaya tidak punya kanal. Kartunya diberi tanda "semua kanal".
 
+25b. *Di cube Keuangan, kenapa Laba Operasional per produk kosong?*
+    Biaya seperti sewa dan gaji tidak bisa dibagi ke produk. Kalau dipaksa, laba operasional per produk jadi sama dengan laba kotor. Jadi rumusnya hanya diisi saat Produk di level Semua Produk.
+
 26. *Sell-through artinya apa?*
     Unit terjual dibagi unit dibeli pada periode yang sama. Lewat 100% berarti stok lama ikut terjual.
 
