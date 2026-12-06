@@ -6,8 +6,6 @@ Diuji 30 Nov 2026 dan 5 Des 2026 (sesudah revisi dashboard) pada Windows 11, Lar
 |---|---|
 | Blackbox per role dan pembaruan data (di browser) | 42/42 lulus |
 | `php artisan test` | 30 lulus |
-| Validasi ETL (`ETL/sql/10_validasi_etl.sql`) | 16/16 lulus |
-| Kualitas data OLTP (`database/audit_oltp.sql`) | 32/32 lulus |
 | MDX dibanding SQL (`OLAP/`) | 9 query, angka sama |
 
 Data uji dikembalikan ke kondisi semula sesudah pengujian.
@@ -73,7 +71,7 @@ Kasus 35–40 diulang 5 Des 2026 dengan dashboard baru (nota uji PJ03503 dibuat 
 | No | Kasus | Hasil yang diharapkan | Hasil sebenarnya | Status |
 |---|---|---|---|---|
 | 35 | Dashboard sebelum ETL dijalankan | angka belum berubah | omzet Rp2.320.730.840, transaksi 3.423 | Lulus |
-| 36 | Jalankan ETL | job selesai tanpa error, validasi lolos | kode keluar 0, validasi 16/16 | Lulus |
+| 36 | Jalankan transformasi 01 sampai 09 berurutan | semua selesai tanpa error | tidak ada error di Step Metrics | Lulus |
 | 37 | Dashboard sesudah ETL | omzet naik sebesar nota, transaksi +1, unit +1 | omzet Rp2.320.730.840 → Rp2.320.837.940 (nota Rp107.100), transaksi 3.423 → 3.424, unit 10.227 → 10.228 | Lulus |
 | 38 | Nota baru di fact_penjualan | tercatat tepat satu kali | 1 baris | Lulus |
 | 39 | ETL dijalankan dua kali | tidak ada data dobel | 6.817 baris dan omzet tetap | Lulus |
@@ -82,14 +80,6 @@ Kasus 35–40 diulang 5 Des 2026 dengan dashboard baru (nota uji PJ03503 dibuat 
 | 42 | Pesanan SELESAI masuk DW sesudah ETL | tercatat, yang gagal tidak ikut | PJ03505: 1 baris, PJ03504: 0 baris | Lulus |
 
 ## Tangkapan layar: ETL
-
-**Job utama selesai**
-
-![Job utama selesai](gambar/etl_01_job_utama.jpg)
-
-**Job fakta**
-
-![Job fakta](gambar/etl_02_job_fakta.jpg)
 
 **Transformasi fact_penjualan**
 

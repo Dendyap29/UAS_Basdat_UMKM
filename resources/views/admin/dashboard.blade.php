@@ -27,7 +27,7 @@
     <div class="card">
         <h3>Data Warehouse belum siap</h3>
         <p class="muted">{{ $pesan }}</p>
-        <p class="muted">Jalankan job Pentaho <code>ETL/job_etl_umkm_dw.kjb</code>, lalu muat ulang halaman ini.</p>
+        <p class="muted">Jalankan transformasi ETL Pentaho (folder <code>ETL/</code>), lalu muat ulang halaman ini.</p>
     </div>
 @else
     @php

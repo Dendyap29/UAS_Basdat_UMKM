@@ -4,14 +4,11 @@ Sumber: `umkm_dw`. Jalankan ETL lebih dulu.
 
 ## Menjalankan
 
-1. Laragon: **Start All**.
-2. Sekali saja di komputer baru: salin kedua jar di `ETL/koneksi/driver/` ke `C:\schema-workbench\drivers\`.
-3. Buka `C:\schema-workbench\workbench.bat`.
-4. **Options > Connection**: tipe MySQL, Native (JDBC), host `localhost`, database `umkm_dw`, port `3306`, user `root`, password kosong. Klik **Test**.
-5. **File > Open**: `forma_umkm_dw.xml`.
-6. **File > New > MDX Query**, tempel satu query dari `query_olap.mdx`, klik **Execute**.
-
-Cek tanpa GUI: `cek_olap.bat` menjalankan kesembilan query lewat Mondrian, hasilnya harus `9 dari 9`.
+1. Sekali saja: salin `driver/mysql-connector-java-5.1.7-bin.jar` ke `C:\schema-workbench\drivers\`.
+2. Nyalakan MySQL di Laragon, lalu buka `C:\schema-workbench\workbench.bat`.
+3. **Options > Connection**: tipe MySQL, Native (JDBC), host `localhost`, database `umkm_dw`, port `3306`, user `root`, password kosong. Klik **Test**.
+4. **File > Open**: `forma_umkm_dw.xml`.
+5. **File > New > MDX Query**, tempel satu query dari `query_olap.mdx`, klik **Execute**.
 
 ## Cube
 
@@ -20,10 +17,10 @@ Cek tanpa GUI: `cek_olap.bat` menjalankan kesembilan query lewat Mondrian, hasil
 | Penjualan | fact_penjualan | Waktu, Hari, Produk, Ukuran, Warna, Promo, Transaksi, Pelanggan, Jam | Omzet, HPP, Laba Kotor, Diskon Promo, Unit Terjual, Jumlah Transaksi, Margin Kotor, Rata-rata per Transaksi |
 | Pembelian | fact_pembelian | Waktu, Produk, Supplier | Nilai Pembelian, Unit Dibeli |
 | Biaya | fact_biaya_operasional | Waktu, Jenis Biaya | Biaya Operasional |
-| Keuangan (virtual) | gabungan | Waktu, Produk | Laba Operasional, Arus Kas, dan measure asal |
+| Keuangan (virtual) | gabungan tiga cube | Waktu, Produk | measure dari tiga cube, Laba Operasional, Arus Kas |
 
 Biaya operasional tidak punya produk. Karena itu Laba Operasional dan Arus Kas di cube Keuangan
-hanya diisi kalau Produk tidak dipilih (level Semua Produk). Per produk atau kategori nilainya kosong.
+hanya diisi kalau Produk tidak dirinci. Per produk atau kategori nilainya kosong.
 
 ## Query
 
@@ -39,5 +36,4 @@ hanya diisi kalau Produk tidak dipilih (level Semua Produk). Per produk atau kat
 | 8 | | pembelian per supplier |
 | 9 | | biaya per kelompok dan jenis |
 
-Pembuktian angka: jalankan `query_pembanding.sql` di HeidiSQL; nomor query sama dengan MDX.
-Hasil MDX dibulatkan ke rupiah.
+Untuk mencocokkan angka, jalankan `query_pembanding.sql` di HeidiSQL. Nomornya sama dengan query MDX.

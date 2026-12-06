@@ -9,22 +9,22 @@
   </info>
   <connection>
     <name>OLTP_umkm_pakaian</name>
-    <server/>
+    <server>localhost</server>
     <type>MYSQL</type>
-    <access>JNDI</access>
-    <database>UMKM_OLTP</database>
-    <port>-1</port>
-    <username/>
+    <access>Native</access>
+    <database>umkm_pakaian</database>
+    <port>3306</port>
+    <username>root</username>
     <password/>
   </connection>
   <connection>
     <name>DW_umkm_dw</name>
-    <server/>
+    <server>localhost</server>
     <type>MYSQL</type>
-    <access>JNDI</access>
-    <database>UMKM_DW</database>
-    <port>-1</port>
-    <username/>
+    <access>Native</access>
+    <database>umkm_dw</database>
+    <port>3306</port>
+    <username>root</username>
     <password/>
   </connection>
   <order>

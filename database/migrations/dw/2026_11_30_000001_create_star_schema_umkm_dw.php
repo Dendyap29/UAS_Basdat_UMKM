@@ -5,12 +5,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Star schema Data Warehouse FORMA (umkm_dw): 6 dimensi + 3 fakta.
- * Rancangan: docs/KONSEP_STAR_SCHEMA_DW.md, diagram: star_schema/.
+ * Star schema Data Warehouse FORMA (umkm_dw): 6 dimensi + 3 fakta. Diagram: star_schema/.
  *
- * Migrasi ini hanya membuat struktur tabel. Isinya dimuat oleh job Pentaho
- * database/dw/pentaho/job_etl_umkm_dw.kjb (dimensi dulu, baru fakta).
- * DDL SQL yang setara: database/dw/umkm_dw_schema.sql (dipakai langkah pertama job).
+ * Migrasi ini hanya membuat struktur tabel (sama dengan ETL/sql/00_buat_tabel_dw.sql).
+ * Isinya dimuat oleh transformasi Pentaho di folder ETL/.
  *
  * Jalankan: php artisan migrate:fresh --database=dw --path=database/migrations/dw
  */

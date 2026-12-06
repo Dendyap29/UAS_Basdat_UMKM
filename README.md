@@ -11,7 +11,7 @@ umkm_pakaian (OLTP)  --Pentaho ETL-->  umkm_dw (data warehouse)  -->  dashboard 
                                                                  -->  OLAP Mondrian (Schema Workbench)
 ```
 
-Cara memasang dan menjalankan dari nol, termasuk koneksi Pentaho dan Schema Workbench:
+Cara menjalankan website, ETL, dan OLAP:
 [docs/SETUP_AND_RUN.md](docs/SETUP_AND_RUN.md).
 
 ## Isi repositori
@@ -19,14 +19,13 @@ Cara memasang dan menjalankan dari nol, termasuk koneksi Pentaho dan Schema Work
 | Folder | Isi |
 |---|---|
 | `app/`, `resources/`, `public/`, `routes/` | aplikasi Laravel (customer, kasir, admin, dashboard) |
-| `database/migrations/` | 14 tabel OLTP; `database/migrations/dw/` untuk tabel data warehouse |
+| `database/migrations/` | tabel OLTP; `database/migrations/dw/` untuk tabel data warehouse |
 | `database/seeders/` | data contoh 1 Des 2025 – 30 Nov 2026 |
 | `database/dump/` | dump `umkm_pakaian` dan `umkm_dw` (langsung membuat database saat diimpor) |
-| `database/audit_oltp.sql` | 32 pemeriksaan kualitas data OLTP |
-| `ETL/` | job dan transformasi Pentaho, contoh koneksi, driver MySQL, panduan |
-| `OLAP/` | skema Mondrian, 9 query MDX, query SQL pembanding, alat cek tanpa GUI |
+| `ETL/` | 9 transformasi Pentaho, SQL pembuatan tabel DW, driver MySQL, panduan |
+| `OLAP/` | skema Mondrian, 9 query MDX, query SQL pembanding, driver MySQL, panduan |
 | `star_schema/` | diagram fact constellation dan star schema tiap fakta |
-| `docs/` | rancangan, panduan menjalankan, dashboard, hasil pengujian |
+| `docs/` | laporan, cara menjalankan, hasil pengujian |
 | `tests/` | pengujian otomatis (PHPUnit) |
 
 ## Teknologi
@@ -63,8 +62,7 @@ Satu halaman login (`/login`) untuk tiga peran. Login bisa memakai ID akun, user
 | `fact_biaya_operasional` | satu tagihan biaya (tanpa pembelian barang) | waktu, jenis pengeluaran | nominal |
 
 Dimensi: `dim_waktu`, `dim_produk`, `dim_promo`, `dim_transaksi`, `dim_supplier`, `dim_jenis_pengeluaran`.
-Alasan desain: [docs/KONSEP_STAR_SCHEMA_DW.md](docs/KONSEP_STAR_SCHEMA_DW.md). Dashboard:
-[docs/DASHBOARD.md](docs/DASHBOARD.md).
+Diagram ada di folder `star_schema/`, penjelasan lengkap ada di laporan `docs/Laporan_UAS_Kelompok_F_FINAL.pdf`.
 
 ## Akun contoh (dari seeder)
 
@@ -89,6 +87,5 @@ Customer lain (`CUST201` sampai `CUST356`) memakai password `customer123`.
 php artisan test
 ```
 
-Hasil terakhir (5 Des 2026): 30 tes otomatis lulus, 42/42 kasus blackbox lulus, validasi ETL 16/16,
-audit data OLTP 32/32, 9 query MDX sama dengan SQL. Rincian:
+Hasil terakhir: 30 tes otomatis lulus, 42/42 kasus blackbox lulus, 9 query MDX sama dengan SQL. Rincian:
 [docs/pengujian/HASIL_PENGUJIAN.md](docs/pengujian/HASIL_PENGUJIAN.md).

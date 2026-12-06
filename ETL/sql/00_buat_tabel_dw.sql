@@ -1,7 +1,5 @@
--- DDL star schema Data Warehouse FORMA (umkm_dw): 6 dimensi + 3 fakta.
--- Setara dengan migrasi database/migrations/dw/2026_11_30_000001_create_star_schema_umkm_dw.php.
--- Dipakai langkah pertama job Pentaho: membuat tabel jika belum ada (isi dimuat ETL).
--- Rancangan: docs/KONSEP_STAR_SCHEMA_DW.md, diagram: star_schema/.
+-- Membuat database umkm_dw beserta 6 tabel dimensi dan 3 tabel fakta.
+-- Jalankan sekali di HeidiSQL sebelum menjalankan transformasi ETL.
 
 CREATE DATABASE IF NOT EXISTS umkm_dw CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE umkm_dw;

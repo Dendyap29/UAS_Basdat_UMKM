@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * HPP rata-rata tertimbang bergerak + aturan promo (docs/KEPUTUSAN_DEFINISI_DATA_DW.md D3, D4).
+ * HPP rata-rata tertimbang bergerak dan aturan promo.
  */
 class HppAndPromoRulesTest extends TestCase
 {

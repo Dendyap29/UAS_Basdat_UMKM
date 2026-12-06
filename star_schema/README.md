@@ -1,6 +1,6 @@
 # Star Schema Data Warehouse UMKM FORMA
 
-Folder ini berisi diagram star schema data warehouse `umkm_dw` (3 tabel fakta + 6 tabel dimensi). Desain lengkapnya ada di [../docs/KONSEP_STAR_SCHEMA_DW.md](../docs/KONSEP_STAR_SCHEMA_DW.md).
+Folder ini berisi diagram star schema data warehouse `umkm_dw` (3 tabel fakta + 6 tabel dimensi).
 
 ## Isi folder
 
@@ -20,8 +20,6 @@ PNG dipakai untuk laporan dan slide. SVG bisa diperbesar tanpa pecah.
 2. **File → Open from → Device**, pilih `star_schema_forma.drawio`.
 3. Pindah halaman lewat tab di bagian bawah.
 4. Setelah diedit, ekspor lewat **File → Export as → PNG** (zoom 200%, centang *Transparent background* jika perlu), lalu ganti file PNG di folder ini.
-
-Kalau ada perubahan nama tabel atau kolom, ubah juga di dokumen konsep supaya tetap sama.
 
 ## Cara membaca diagram
 

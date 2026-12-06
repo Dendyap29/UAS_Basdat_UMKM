@@ -13,9 +13,7 @@ use Tests\TestCase;
 /**
  * Tes skema DW (3 fakta, 6 dimensi) dan dashboard admin.
  *
- * ETL resmi adalah job Pentaho (tidak bisa dijalankan dari PHPUnit), jadi DW diisi data
- * kecil yang nilainya diketahui. Rekonsiliasi ETL terhadap OLTP diuji oleh
- * transformasi 10_validasi_etl.ktr.
+ * ETL dijalankan di Pentaho, jadi untuk tes ini DW diisi data kecil yang nilainya diketahui.
  */
 class DataWarehouseDashboardTest extends TestCase
 {
@@ -71,7 +69,7 @@ class DataWarehouseDashboardTest extends TestCase
         $this->actingAs($this->admin)->get(route('admin.dashboard'))
             ->assertOk()
             ->assertSee('Data Warehouse belum siap')
-            ->assertSee('job_etl_umkm_dw.kjb');
+            ->assertSee('transformasi ETL Pentaho');
     }
 
     public function test_kpi_comes_from_fact_tables(): void
