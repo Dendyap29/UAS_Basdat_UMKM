@@ -1,11 +1,11 @@
 # Hasil Pengujian
 
-Diuji 30 Nov 2026 dan 5 Des 2026 (sesudah revisi dashboard) pada Windows 11, Laragon (MySQL 8.0.30), PHP 8.2, Microsoft Edge, Pentaho 9.4, Schema Workbench.
+Diuji 30 Nov 2026, 5 Des 2026 (sesudah revisi dashboard), dan 6 Des 2026 (cek akhir: ETL dari DW kosong, semua halaman per peran) pada Windows 11, Laragon (MySQL 8.0.30), PHP 8.2, Microsoft Edge, Pentaho 9.4, Schema Workbench.
 
 | Pengujian | Hasil |
 |---|---|
 | Blackbox per role dan pembaruan data (di browser) | 42/42 lulus |
-| `php artisan test` | 30 lulus |
+| `php artisan test` | 31 lulus |
 | MDX dibanding SQL (`OLAP/`) | 9 query, angka sama |
 
 Data uji dikembalikan ke kondisi semula sesudah pengujian.

@@ -120,6 +120,19 @@ class DataWarehouseDashboardTest extends TestCase
         $this->assertEqualsWithDelta(-0.625, $view->viewData('banding')['omzet'], 0.0001);
     }
 
+    public function test_incomplete_quarter_is_labeled_and_not_compared(): void
+    {
+        $this->loadFixture();   // kuartal 1 2026 di data uji hanya Januari dan Februari
+
+        $view = $this->dashboard(['periode' => '2026-Q1', 'level' => 'kuartal']);
+
+        $this->assertNull($view->viewData('banding'));
+        $this->assertSame('Kuartal 1 2026 (2 bulan)', $view->viewData('pilihanPeriode')[2026]['2026-Q1']);
+
+        $tren = $this->dashboard(['level' => 'kuartal'])->viewData('tren');
+        $this->assertSame(['Q1 2026 (2 bln)'], $tren['label']);
+    }
+
     public function test_product_promo_and_expense_visuals(): void
     {
         $this->loadFixture();

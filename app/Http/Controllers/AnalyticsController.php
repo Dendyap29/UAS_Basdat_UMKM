@@ -181,7 +181,8 @@ class AnalyticsController extends Controller
             $jumlahBulan = $baris->pluck('bulan')->unique()->count();
             $isi = [(string) $tahun => "Tahun {$tahun} ({$jumlahBulan} bulan)"];
             foreach ($baris->pluck('kuartal')->unique()->sort() as $k) {
-                $isi["{$tahun}-Q{$k}"] = "Kuartal {$k} {$tahun}";
+                $bulanKuartal = $baris->where('kuartal', $k)->pluck('bulan')->unique()->count();
+                $isi["{$tahun}-Q{$k}"] = "Kuartal {$k} {$tahun}".($bulanKuartal < 3 ? " ({$bulanKuartal} bulan)" : '');
             }
             foreach ($baris->pluck('bulan')->unique()->sort() as $b) {
                 $isi[sprintf('%d-M%02d', $tahun, $b)] = self::BULAN[(int) $b]." {$tahun}";
@@ -220,6 +221,12 @@ class AnalyticsController extends Controller
         $kolom = $jenis === 'Q' ? 'kuartal' : 'bulan';
         $hari = $waktu->filter(fn ($w) => (int) $w->tahun === $tahun && (int) $w->{$kolom} === $nomor);
         if ($hari->isEmpty()) {
+            return null;
+        }
+
+        // Kuartal yang datanya belum 3 bulan tidak dibandingkan, supaya tidak terlihat turun/naik palsu.
+        $kini = $waktu->filter(fn ($w) => (int) $w->tahun === (int) $m[1] && (int) $w->{$kolom} === (int) $m[3]);
+        if ($jenis === 'Q' && ($kini->pluck('bulan')->unique()->count() < 3 || $hari->pluck('bulan')->unique()->count() < 3)) {
             return null;
         }
 
@@ -288,6 +295,7 @@ class AnalyticsController extends Controller
 
         $ember = [];
         $label = [];
+        $bulanAda = [];
         foreach ($hari as $w) {
             $k = match ($level) {
                 'tanggal' => (string) $w->tanggal_key,
@@ -300,6 +308,13 @@ class AnalyticsController extends Controller
                 'kuartal' => 'Q'.$w->kuartal.' '.$w->tahun,
                 default => self::BULAN[(int) $w->bulan].' '.substr((string) $w->tahun, 2),
             };
+            $bulanAda[$k][(int) $w->bulan] = true;
+        }
+        if ($level === 'kuartal') {
+            foreach ($label as $k => $teks) {
+                $n = count($bulanAda[$k]);
+                $label[$k] = $n < 3 ? "{$teks} ({$n} bln)" : $teks;
+            }
         }
 
         $kosong = array_fill_keys(array_keys($label), 0.0);
