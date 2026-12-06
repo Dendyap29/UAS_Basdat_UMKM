@@ -761,7 +761,7 @@
                                 'images/products/'.
                                 (
                                     $product->gambar_produk
-                                    ?: 'basic-tshirt.jpg'
+                                    ?: 'basic-t-shirt.jpg'
                                 )
                             ) }}"
                             alt="{{ $product->nama_produk }}"

@@ -25,7 +25,7 @@
     <div class="product-grid">
         @foreach($products as $p)
             <a class="product-card" style="text-decoration:none" href="{{ route('customer.product',$p->id_produk) }}">
-                <img src="{{ asset('images/products/'.($p->gambar_produk ?: 'basic-tshirt.jpg')) }}">
+                <img src="{{ asset('images/products/'.($p->gambar_produk ?: 'basic-t-shirt.jpg')) }}">
                 <div class="body">
                     <small>{{ $p->nama_kategori }}</small>
                     <h3>{{ $p->nama_produk }}</h3>

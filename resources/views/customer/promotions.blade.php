@@ -22,7 +22,7 @@
                 href="{{ route('customer.product', $product->id_produk) }}"
                 >
                 <img
-                src="{{ asset('images/products/'.($product->gambar_produk ?: 'basic-tshirt.jpg')) }}"
+                src="{{ asset('images/products/'.($product->gambar_produk ?: 'basic-t-shirt.jpg')) }}"
                 alt="{{ $product->nama_produk }}"
                 >
                 <div class="body">

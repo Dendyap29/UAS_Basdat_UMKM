@@ -5,7 +5,7 @@
         <div class="card">
             <img
                 style="width: 100%; border-radius: 10px"
-                src="{{ asset('images/products/'.($product->gambar_produk ?: 'basic-tshirt.jpg')) }}"
+                src="{{ asset('images/products/'.($product->gambar_produk ?: 'basic-t-shirt.jpg')) }}"
                 alt="{{ $product->nama_produk }}"
             >
         </div>
