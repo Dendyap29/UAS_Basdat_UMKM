@@ -42,9 +42,27 @@ Urutan ini dipakai saat demo. Cara instalasi lengkap ada di [SETUP_AND_RUN.md](S
 1. Laragon **Start All** (MySQL harus menyala, kalau tidak semua halaman error).
 2. Jalankan `php artisan serve`, buka `http://127.0.0.1:8000/login`.
 3. Login admin: `admin` / `admin123`.
-4. Buka Spoon dan Schema Workbench lebih dulu karena keduanya lambat terbuka.
+4. Buka semua jendela sebelum mulai: laporan PDF, `star_schema/1_fact_constellation.png`, Spoon
+   (`ETL/fakta/07_fact_penjualan.ktr`), Schema Workbench (`OLAP/forma_umkm_dw.xml`), dan browser.
+   Spoon dan Workbench lambat terbuka, jadi dibuka paling awal.
+5. Perbesar tampilan browser (Ctrl +) supaya angka terbaca dari proyektor.
 
-## 3. Urutan demo
+## 3. Urutan presentasi (tanpa slide)
+
+Presentasi langsung memakai demo, kurang lebih 10–12 menit.
+
+| No | Yang dibuka | Yang dijelaskan | Poin rubrik |
+|---|---|---|---|
+| 1 | Laporan PDF, Bab I dan Tabel 3.4 | masalah toko dan KPI yang dipakai | masalah dan KPI |
+| 2 | `star_schema/1_fact_constellation.png` | 3 fakta, 6 dimensi, alasan promo dibuat dimensi sendiri | desain skema |
+| 3 | Spoon: `07_fact_penjualan.ktr` | alur ETL: hanya nota valid, promo kosong jadi "Tanpa promo", lookup kunci dimensi | ETL |
+| 4 | Dashboard admin | urutan demo dashboard di bagian 4 | fungsi dan tampilan |
+| 5 | Schema Workbench | satu query MDX, angkanya sama dengan dashboard | OLAP |
+| 6 | POS kasir, ETL, dashboard (kalau diminta) | transaksi baru masuk setelah ETL, lihat bagian 5 | akurasi data |
+
+Kalau ada error, lanjut ke bagian berikutnya dulu, lalu cek bagian 6.
+
+## 4. Urutan demo dashboard
 
 | No | Yang diperagakan | Caranya | Hasil yang harus muncul |
 |---|---|---|---|
@@ -62,7 +80,7 @@ Urutan ini dipakai saat demo. Cara instalasi lengkap ada di [SETUP_AND_RUN.md](S
 Kalau dosen minta bukti angka sama dengan data warehouse, jalankan query pembanding di
 `OLAP/query_pembanding.sql` lewat HeidiSQL.
 
-## 4. Demo pembaruan data (kalau diminta)
+## 5. Demo pembaruan data (kalau diminta)
 
 Dashboard dan OLAP membaca `umkm_dw`, bukan `umkm_pakaian`. Transaksi baru di website baru muncul
 di dashboard setelah ETL dijalankan.
@@ -86,7 +104,7 @@ Kalau transaksinya di bulan baru (misalnya Desember 2026), bulan itu ditandai "(
 dan tidak dibandingkan dengan bulan sebelumnya karena datanya belum lengkap.
 Setelah demo, impor ulang kedua dump supaya angka kembali sama dengan laporan.
 
-## 5. Kalau ada error
+## 6. Kalau ada error
 
 | Masalah | Solusi |
 |---|---|
@@ -98,7 +116,7 @@ Setelah demo, impor ulang kedua dump supaya angka kembali sama dengan laporan.
 | Spoon: driver tidak ditemukan | salin jar ke `lib`, tutup lalu buka lagi Spoon |
 | Workbench: `org.gjt.mm.mysql.Driver` | salin `mysql-connector-java-5.1.7-bin.jar` ke folder `drivers` |
 
-## 6. Pertanyaan yang mungkin muncul
+## 7. Pertanyaan yang mungkin muncul
 
 * **Sell-through lebih dari 100%?** Bisa terjadi saat difilter per kuartal. Barang yang dijual pada kuartal itu
   sebagian dibeli pada kuartal sebelumnya.
