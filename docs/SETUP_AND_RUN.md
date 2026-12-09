@@ -40,7 +40,7 @@ php artisan key:generate
 php artisan serve
 ```
 
-Buka `http://127.0.0.1:8000/login`. Akun contoh ada di README.
+Buka `http://127.0.0.1:8000/login`. Akun contoh ada di README. Urutan demo ada di [PANDUAN_DEMO.md](PANDUAN_DEMO.md).
 Kalau MySQL memakai password, isi `DB_PASSWORD` dan `DB_DW_PASSWORD` di `.env`.
 
 ## 4. ETL Pentaho
@@ -63,7 +63,8 @@ yang datanya berubah (biasanya `01_dim_waktu` dan `07_fact_penjualan`), lalu mua
 | Pesan | Penyebab | Solusi |
 |---|---|---|
 | `Driver class ... could not be found` | driver belum disalin | salin jar ke folder `lib` (Pentaho) atau `drivers` (Workbench), buka ulang aplikasinya |
-| `Communications link failure` | MySQL belum menyala | Start All di Laragon |
+| `Communications link failure` atau `SQLSTATE[HY000] [2002]` | MySQL belum menyala | Start All di Laragon |
+| `Table 'umkm_pakaian.sessions' doesn't exist` | `.env` lama memakai `SESSION_DRIVER=database` | isi `SESSION_DRIVER=file`, `CACHE_STORE=file`, `QUEUE_CONNECTION=sync`, lalu `php artisan optimize:clear` |
 | `Access denied for user 'root'` | MySQL memakai password | isi password di koneksi Spoon, Workbench, dan `.env` |
 | `Unknown database 'umkm_dw'` | tabel DW belum dibuat | jalankan `ETL/sql/00_buat_tabel_dw.sql` |
 | `Column 'tanggal_key' cannot be null` saat transformasi fakta | dimensi belum dimuat | jalankan transformasi 01 sampai 06 dulu |

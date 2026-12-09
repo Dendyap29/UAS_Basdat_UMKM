@@ -13,6 +13,7 @@ umkm_pakaian (OLTP)  --Pentaho ETL-->  umkm_dw (data warehouse)  -->  dashboard 
 
 Cara menjalankan website, ETL, dan OLAP:
 [docs/SETUP_AND_RUN.md](docs/SETUP_AND_RUN.md).
+Urutan demo saat presentasi: [docs/PANDUAN_DEMO.md](docs/PANDUAN_DEMO.md).
 
 ## Isi repositori
 
