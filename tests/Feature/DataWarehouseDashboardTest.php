@@ -133,6 +133,23 @@ class DataWarehouseDashboardTest extends TestCase
         $this->assertSame(['Q1 2026 (2 bln)'], $tren['label']);
     }
 
+    public function test_running_month_after_new_transaction_is_labeled_and_not_compared(): void
+    {
+        $this->loadFixture();   // data terakhir 10 Feb 2026
+        // ETL membuat dim_waktu sampai akhir bulan, jadi ada tanggal sesudah data terakhir.
+        DB::connection('dw')->table('dim_waktu')->insert([
+            'tanggal_key' => 20260228, 'tanggal' => '2026-02-28', 'hari_ke' => 6, 'nama_hari' => 'Sabtu',
+            'bulan' => 2, 'nama_bulan' => 'Februari', 'kuartal' => 1, 'tahun' => 2026,
+        ]);
+
+        $view = $this->dashboard(['periode' => '2026-M02']);
+
+        $this->assertNull($view->viewData('banding'));
+        $this->assertSame('Feb 2026 (sampai 10 Feb 2026)', $view->viewData('pilihanPeriode')[2026]['2026-M02']);
+        $this->assertSame('10 Feb 2026 – 10 Feb 2026', $view->viewData('labelPeriode'));   // 28 Feb tidak ikut
+        $this->assertSame(['Q1 2026 (berjalan)'], $this->dashboard(['level' => 'kuartal'])->viewData('tren')['label']);
+    }
+
     public function test_product_promo_and_expense_visuals(): void
     {
         $this->loadFixture();

@@ -5,7 +5,7 @@ Diuji 30 Nov 2026, 5 Des 2026 (sesudah revisi dashboard), dan 6 Des 2026 (cek ak
 | Pengujian | Hasil |
 |---|---|
 | Blackbox per role dan pembaruan data (di browser) | 42/42 lulus |
-| `php artisan test` | 31 lulus |
+| `php artisan test` | 32 lulus |
 | MDX dibanding SQL (`OLAP/`) | 9 query, angka sama |
 
 Data uji dikembalikan ke kondisi semula sesudah pengujian.

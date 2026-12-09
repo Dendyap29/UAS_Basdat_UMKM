@@ -88,5 +88,5 @@ Customer lain (`CUST201` sampai `CUST356`) memakai password `customer123`.
 php artisan test
 ```
 
-Hasil terakhir: 31 tes otomatis lulus, 42/42 kasus blackbox lulus, 9 query MDX sama dengan SQL. Rincian:
+Hasil terakhir: 32 tes otomatis lulus, 42/42 kasus blackbox lulus, 9 query MDX sama dengan SQL. Rincian:
 [docs/pengujian/HASIL_PENGUJIAN.md](docs/pengujian/HASIL_PENGUJIAN.md).

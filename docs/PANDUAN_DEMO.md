@@ -62,7 +62,31 @@ Urutan ini dipakai saat demo. Cara instalasi lengkap ada di [SETUP_AND_RUN.md](S
 Kalau dosen minta bukti angka sama dengan data warehouse, jalankan query pembanding di
 `OLAP/query_pembanding.sql` lewat HeidiSQL.
 
-## 4. Kalau ada error
+## 4. Demo pembaruan data (kalau diminta)
+
+Dashboard dan OLAP membaca `umkm_dw`, bukan `umkm_pakaian`. Transaksi baru di website baru muncul
+di dashboard setelah ETL dijalankan.
+
+1. Kasir (`siti` / `kasir123`) membuat transaksi di POS, misalnya 2 pcs, bayar tunai.
+2. Buka dashboard: angka **belum berubah** karena data warehouse belum diperbarui.
+3. Di Spoon jalankan berurutan `01` sampai `09`. Kalau hanya ada penjualan baru, cukup `01_dim_waktu`
+   lalu `07_fact_penjualan`.
+4. Muat ulang dashboard: omzet, transaksi, dan unit naik sesuai transaksi tadi.
+5. OLAP: jalankan lagi query MDX di Schema Workbench. Kalau angkanya belum berubah, tutup lalu buka lagi skemanya.
+
+| Perubahan di website | Transformasi yang dijalankan |
+|---|---|
+| penjualan baru | 01, 07 |
+| produk atau varian baru | 02 (lalu 07 kalau sudah terjual) |
+| pembelian diterima | 01, 08 |
+| biaya operasional | 01, 09 |
+| promo atau supplier baru | 03 atau 05 |
+
+Kalau transaksinya di bulan baru (misalnya Desember 2026), bulan itu ditandai "(sampai tanggal terakhir)"
+dan tidak dibandingkan dengan bulan sebelumnya karena datanya belum lengkap.
+Setelah demo, impor ulang kedua dump supaya angka kembali sama dengan laporan.
+
+## 5. Kalau ada error
 
 | Masalah | Solusi |
 |---|---|
@@ -74,7 +98,7 @@ Kalau dosen minta bukti angka sama dengan data warehouse, jalankan query pemband
 | Spoon: driver tidak ditemukan | salin jar ke `lib`, tutup lalu buka lagi Spoon |
 | Workbench: `org.gjt.mm.mysql.Driver` | salin `mysql-connector-java-5.1.7-bin.jar` ke folder `drivers` |
 
-## 5. Pertanyaan yang mungkin muncul
+## 6. Pertanyaan yang mungkin muncul
 
 * **Sell-through lebih dari 100%?** Bisa terjadi saat difilter per kuartal. Barang yang dijual pada kuartal itu
   sebagian dibeli pada kuartal sebelumnya.

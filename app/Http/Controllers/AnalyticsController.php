@@ -28,6 +28,9 @@ class AnalyticsController extends Controller
 
     private ConnectionInterface $dw;
 
+    /** Bulan yang datanya belum sampai akhir bulan, format "tahun-bulan". */
+    private array $bulanBerjalan = [];
+
     public function index(Request $request)
     {
         $data = ['siap' => false, 'pesan' => null];
@@ -56,7 +59,14 @@ class AnalyticsController extends Controller
 
     private function susun(Request $request): array
     {
-        $waktu = $this->dw->table('dim_waktu')->orderBy('tanggal_key')->get();
+        // dim_waktu dibuat sampai akhir bulan, jadi dipotong di tanggal data terakhir.
+        // Bulan yang masih punya tanggal sesudah data terakhir = bulan berjalan (belum lengkap).
+        $terakhir = max(array_map(fn ($t) => (int) $this->dw->table($t)->max('tanggal_key'),
+            ['fact_penjualan', 'fact_pembelian', 'fact_biaya_operasional']));
+        $semuaHari = $this->dw->table('dim_waktu')->orderBy('tanggal_key')->get();
+        $this->bulanBerjalan = $semuaHari->filter(fn ($w) => (int) $w->tanggal_key > $terakhir)
+            ->map(fn ($w) => $w->tahun.'-'.$w->bulan)->unique()->values()->all();
+        $waktu = $semuaHari->filter(fn ($w) => (int) $w->tanggal_key <= $terakhir)->values();
         $filter = $this->bacaFilter($request, $waktu);
 
         $hari = $this->pilihHari($waktu, $filter);
@@ -178,19 +188,34 @@ class AnalyticsController extends Controller
     {
         $pilihan = [];
         foreach ($waktu->groupBy('tahun')->sortKeysDesc() as $tahun => $baris) {
-            $jumlahBulan = $baris->pluck('bulan')->unique()->count();
-            $isi = [(string) $tahun => "Tahun {$tahun} ({$jumlahBulan} bulan)"];
+            $isi = [(string) $tahun => "Tahun {$tahun}".$this->keteranganBulan($baris, 12)];
             foreach ($baris->pluck('kuartal')->unique()->sort() as $k) {
-                $bulanKuartal = $baris->where('kuartal', $k)->pluck('bulan')->unique()->count();
-                $isi["{$tahun}-Q{$k}"] = "Kuartal {$k} {$tahun}".($bulanKuartal < 3 ? " ({$bulanKuartal} bulan)" : '');
+                $isi["{$tahun}-Q{$k}"] = "Kuartal {$k} {$tahun}".$this->keteranganBulan($baris->where('kuartal', $k), 3);
             }
             foreach ($baris->pluck('bulan')->unique()->sort() as $b) {
-                $isi[sprintf('%d-M%02d', $tahun, $b)] = self::BULAN[(int) $b]." {$tahun}";
+                $isi[sprintf('%d-M%02d', $tahun, $b)] = self::BULAN[(int) $b]." {$tahun}".$this->keteranganBulan($baris->where('bulan', $b), 1);
             }
             $pilihan[$tahun] = $isi;
         }
 
         return $pilihan;
+    }
+
+    /** Bulan yang belum penuh, misalnya data baru sampai 9 Des. */
+    private function adaBulanBelumPenuh(Collection $hari): bool
+    {
+        return $hari->contains(fn ($w) => in_array($w->tahun.'-'.$w->bulan, $this->bulanBerjalan, true));
+    }
+
+    /** Keterangan di belakang nama periode: "(sampai 9 Des 2026)" atau "(2 bulan)". */
+    private function keteranganBulan(Collection $hari, int $harus): string
+    {
+        if ($this->adaBulanBelumPenuh($hari)) {
+            return ' (sampai '.$this->tanggal((string) $hari->last()->tanggal).')';
+        }
+        $n = $hari->pluck('bulan')->unique()->count();
+
+        return $harus === 12 || $n < $harus ? " ({$n} bulan)" : '';
     }
 
     private function labelPeriode(Collection $hari): string
@@ -224,10 +249,13 @@ class AnalyticsController extends Controller
             return null;
         }
 
-        // Kuartal yang datanya belum 3 bulan tidak dibandingkan, supaya tidak terlihat turun/naik palsu.
+        // Periode yang datanya belum lengkap tidak dibandingkan, supaya tidak terlihat turun/naik palsu.
         $kini = $waktu->filter(fn ($w) => (int) $w->tahun === (int) $m[1] && (int) $w->{$kolom} === (int) $m[3]);
-        if ($jenis === 'Q' && ($kini->pluck('bulan')->unique()->count() < 3 || $hari->pluck('bulan')->unique()->count() < 3)) {
-            return null;
+        $harus = $jenis === 'Q' ? 3 : 1;
+        foreach ([$kini, $hari] as $bagian) {
+            if ($bagian->pluck('bulan')->unique()->count() < $harus || $this->adaBulanBelumPenuh($bagian)) {
+                return null;
+            }
         }
 
         $awal = (int) $hari->min('tanggal_key');
@@ -296,6 +324,7 @@ class AnalyticsController extends Controller
         $ember = [];
         $label = [];
         $bulanAda = [];
+        $hariPer = [];
         foreach ($hari as $w) {
             $k = match ($level) {
                 'tanggal' => (string) $w->tanggal_key,
@@ -309,11 +338,16 @@ class AnalyticsController extends Controller
                 default => self::BULAN[(int) $w->bulan].' '.substr((string) $w->tahun, 2),
             };
             $bulanAda[$k][(int) $w->bulan] = true;
+            $hariPer[$k][] = $w;
         }
         if ($level === 'kuartal') {
             foreach ($label as $k => $teks) {
                 $n = count($bulanAda[$k]);
-                $label[$k] = $n < 3 ? "{$teks} ({$n} bln)" : $teks;
+                if ($this->adaBulanBelumPenuh(collect($hariPer[$k]))) {
+                    $label[$k] = "{$teks} (berjalan)";
+                } elseif ($n < 3) {
+                    $label[$k] = "{$teks} ({$n} bln)";
+                }
             }
         }
 

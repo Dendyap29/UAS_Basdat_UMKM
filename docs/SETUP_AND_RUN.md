@@ -50,7 +50,7 @@ Kalau MySQL memakai password, isi `DB_PASSWORD` dan `DB_DW_PASSWORD` di `.env`.
 3. Buka dan jalankan (F9) transformasi satu per satu: `dimensi/01` sampai `06`, lalu `fakta/07` sampai `09`.
 
 Rinciannya ada di `ETL/PANDUAN.md`. Setelah ada transaksi baru di website, jalankan lagi transformasi
-yang datanya berubah (biasanya `01_dim_waktu` dan `07_fact_penjualan`), lalu muat ulang dashboard.
+yang datanya berubah (penjualan baru: `01_dim_waktu` dan `07_fact_penjualan`; daftar lengkap di [PANDUAN_DEMO.md](PANDUAN_DEMO.md)), lalu muat ulang dashboard.
 
 ## 5. OLAP Mondrian
 
