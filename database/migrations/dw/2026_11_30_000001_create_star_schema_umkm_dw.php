@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Star schema Data Warehouse FORMA (umkm_dw): 6 dimensi + 3 fakta. Diagram: star_schema/.
+ * Star schema Data Warehouse FORMA (umkm_dw): 6 dimensi + 3 fakta.
  *
  * Migrasi ini hanya membuat struktur tabel (sama dengan ETL/sql/00_buat_tabel_dw.sql).
  * Isinya dimuat oleh transformasi Pentaho di folder ETL/.

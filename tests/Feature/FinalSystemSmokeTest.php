@@ -148,7 +148,7 @@ class FinalSystemSmokeTest extends TestCase
 
     public function test_points_are_revalidated_when_online_payment_is_finalized(): void
     {
-        // Use a dedicated customer with exactly 20 available points from a previous successful sale.
+        // Customer khusus tes yang punya tepat 20 poin dari penjualan sebelumnya.
         DB::table('akun')->insert([
             'id_akun' => 'CUST999',
             'nama' => 'Customer Uji Poin',

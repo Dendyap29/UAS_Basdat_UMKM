@@ -121,8 +121,7 @@ class StaffAccountController extends Controller
             'password' => 'nullable|min:6|confirmed',
         ];
 
-        // Customer role is fixed. Admin may edit customer data/status,
-        // but cannot silently turn a Customer into a staff role.
+        // Akun customer tidak bisa diubah menjadi admin atau kasir.
         if ($account->tipe_akun !== 'CUSTOMER') {
             $rules['tipe_akun'] = 'required|in:ADMIN,KASIR';
         }

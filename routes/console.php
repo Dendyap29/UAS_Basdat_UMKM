@@ -7,4 +7,4 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// ETL Data Warehouse dijalankan di Pentaho (lihat ETL/PANDUAN.md).
+// ETL Data Warehouse dijalankan di Pentaho (folder ETL/).

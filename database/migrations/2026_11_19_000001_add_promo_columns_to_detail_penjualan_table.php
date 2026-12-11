@@ -21,7 +21,7 @@ return new class extends Migration
                 ->cascadeOnUpdate();
         });
 
-        // Backfill existing detail_penjualan rows safely across MySQL/SQLite
+        // Isi kolom baru untuk baris detail_penjualan yang sudah ada (MySQL dan SQLite)
         $details = DB::table('detail_penjualan as d')
             ->join('varian_produk as v', 'd.id_varian', '=', 'v.id_varian')
             ->join('produk as p', 'v.id_produk', '=', 'p.id_produk')

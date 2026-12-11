@@ -60,7 +60,7 @@ Route::get('/', function () {
 
 /*
 |--------------------------------------------------------------------------
-| Authentication — one login page for all roles
+| Login (satu halaman untuk semua peran)
 |--------------------------------------------------------------------------
 */
 
@@ -207,7 +207,7 @@ Route::middleware(['auth', 'role:ADMIN'])
         Route::get('/', [AnalyticsController::class, 'index'])
             ->name('dashboard');
 
-        // Accounts
+        // Akun
         Route::get('/akun', [StaffAccountController::class, 'index'])
             ->name('accounts.index');
         Route::get('/akun/tambah', [StaffAccountController::class, 'create'])
@@ -221,7 +221,7 @@ Route::middleware(['auth', 'role:ADMIN'])
         Route::patch('/akun/{id}/status', [StaffAccountController::class, 'toggleStatus'])
             ->name('accounts.status');
 
-        // Categories
+        // Kategori
         Route::get('/kategori', [CategoryController::class, 'index'])
             ->name('categories.index');
         Route::post('/kategori', [CategoryController::class, 'store'])
@@ -231,7 +231,7 @@ Route::middleware(['auth', 'role:ADMIN'])
         Route::delete('/kategori/{id}', [CategoryController::class, 'destroy'])
             ->name('categories.destroy');
 
-        // Products
+        // Produk
         Route::get('/produk', [ProductController::class, 'index'])
             ->name('products.index');
         Route::get('/produk/tambah', [ProductController::class, 'create'])
@@ -245,7 +245,7 @@ Route::middleware(['auth', 'role:ADMIN'])
         Route::delete('/produk/{id}', [ProductController::class, 'destroy'])
             ->name('products.destroy');
 
-        // Variants
+        // Varian
         Route::get('/produk/{idProduk}/varian', [VariantController::class, 'index'])
             ->name('variants.index');
         Route::post('/produk/{idProduk}/varian', [VariantController::class, 'store'])
@@ -255,7 +255,7 @@ Route::middleware(['auth', 'role:ADMIN'])
         Route::delete('/varian/{id}', [VariantController::class, 'destroy'])
             ->name('variants.destroy');
 
-        // Suppliers
+        // Supplier
         Route::get('/supplier', [SupplierController::class, 'index'])
             ->name('suppliers.index');
         Route::get('/supplier/tambah', [SupplierController::class, 'create'])
@@ -267,7 +267,7 @@ Route::middleware(['auth', 'role:ADMIN'])
         Route::put('/supplier/{id}', [SupplierController::class, 'update'])
             ->name('suppliers.update');
 
-        // Product purchases / restock
+        // Pembelian produk
         Route::get('/pembelian', [PurchaseController::class, 'index'])
             ->name('purchases.index');
         Route::get('/pembelian/tambah', [PurchaseController::class, 'create'])
@@ -281,7 +281,7 @@ Route::middleware(['auth', 'role:ADMIN'])
         Route::patch('/pembelian/{id}/batal', [PurchaseController::class, 'cancel'])
             ->name('purchases.cancel');
 
-        // Sales monitoring
+        // Penjualan
         Route::get('/penjualan', [SalesController::class, 'index'])
             ->name('sales.index');
         Route::get('/penjualan/{id}', [SalesController::class, 'show'])
@@ -289,7 +289,7 @@ Route::middleware(['auth', 'role:ADMIN'])
         Route::patch('/penjualan/{id}/status', [SalesController::class, 'updateStatus'])
             ->name('sales.status');
 
-        // Promotions
+        // Promo
         Route::get('/promo', [PromoController::class, 'index'])
             ->name('promos.index');
         Route::get('/promo/tambah', [PromoController::class, 'create'])
@@ -301,7 +301,7 @@ Route::middleware(['auth', 'role:ADMIN'])
         Route::put('/promo/{id}', [PromoController::class, 'update'])
             ->name('promos.update');
 
-        // Operational expenses
+        // Pengeluaran
         Route::get('/pengeluaran', [ExpenseController::class, 'index'])
             ->name('expenses.index');
         Route::get('/pengeluaran/tambah', [ExpenseController::class, 'create'])
