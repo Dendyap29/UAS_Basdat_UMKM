@@ -18,7 +18,6 @@ dan Persediaan UMKM Pakaian Berbasis Website
 
 - PHP 8.2
 - Laravel 12 (laravel/framework) dan laravel/tinker
-- PHPUnit 11 untuk tes otomatis
 - Composer
 - MySQL 8.0.30 (Laragon) dan HeidiSQL
 - Pentaho Data Integration 9.4 (Spoon) untuk ETL
@@ -68,9 +67,3 @@ Kalau MySQL memakai password, ubah juga di koneksi Spoon (View > Database connec
 3. File > Open: `OLAP/forma_umkm_dw.xml`.
 4. File > New > MDX Query, tempel salah satu query dari `OLAP/query_olap.mdx`, lalu Execute.
 5. SQL pembanding: `OLAP/query_pembanding.sql`.
-
-### 5. Tes otomatis
-
-```
-php artisan test
-```
